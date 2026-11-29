@@ -1,4 +1,14 @@
 /* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
+   1.5.12: Rueckmeldung erscheint jetzt als Einblendung oben in der Mitte - auch bei
+   geschlossenem Menue. F8/F9/F10 melden also sichtbar, was passiert ist (oder warum nicht).
+   Ausserdem laesst sich der Cheat mit dieser Fassung ueber eine aeltere installieren
+   (der Patcher raeumt die alte Fassung vorher weg).
+   1.5.9: Klicks werden auf Fenster-Ebene abgefangen und ans Menue weitergeleitet.
+   1.5.8: Maus-Fang des Spiels (Pointer Lock) wird abgeschaltet, solange das Menue
+   offen ist - vorher gingen Klicks im Hub am Menue vorbei ins Spiel.
+   1.5.7: Panel nimmt wieder Klicks an (pointer-events), bleibt im Vordergrund und
+   hat Tastenkuerzel: F9 = Tag 3 + Sieg, F10 = Tag 1 + Sieg, F8 = Sieg jetzt.
+   Neuer Knopf "AUF PLATZ 1 (Tag 3 + Sieg)".
    1.5.6: Ein-Klick-Knopf "Auf Platz 1" (Tag 1 + Sieg) in der Sektion Tag & Rangliste.
    1.5.5: Neue Sektion "Tag & Rangliste" - Tag setzen und "Sieg jetzt".
    1.5.2: Als Gast laufen Kaeufe/Verkaeufe jetzt auf dem eigenen Spielstand
@@ -116,6 +126,27 @@
     try { c.setWallet('all'); } catch (e) { try { cmd.policy = 'all'; } catch (e2) {} }
   }
 
+  // ---- Einblendung: zeigt Meldungen auch bei geschlossenem Menue ----
+  var tocTimer = null;
+  function toast(txt, gut) {
+    try {
+      var t = document.getElementById('nacheat-toast');
+      if (!t) {
+        t = document.createElement('div');
+        t.id = 'nacheat-toast';
+        t.style.cssText = 'position:fixed;top:2vh;left:50%;transform:translateX(-50%);z-index:2147483647;max-width:min(680px,92vw);' +
+          'background:rgba(12,16,24,.97);border:1px solid #3b82f6;border-radius:10px;padding:10px 16px;font:15px/1.35 system-ui,Segoe UI,sans-serif;' +
+          'color:#e8eef7;box-shadow:0 8px 30px rgba(0,0,0,.6);text-align:center;pointer-events:none';
+        document.body.appendChild(t);
+      }
+      t.style.color = gut === false ? '#fca5a5' : '#86efac';
+      t.textContent = txt;
+      t.hidden = false;
+      if (tocTimer) clearTimeout(tocTimer);
+      tocTimer = setTimeout(function () { t.hidden = true; }, 7000);
+    } catch (e) {}
+  }
+
   // ---- Hilfen ----
   function fmt(n) { n = Math.floor(Number(n) || 0); return n.toLocaleString('de-DE'); }
   function list(x) { if (!x) return []; if (Array.isArray(x)) return x; return Object.keys(x).map(function (k) { return x[k]; }); }
@@ -137,7 +168,7 @@
   // ---- Oberflaeche ----
   var css = '' +
     '#nacheat{position:fixed;top:4vh;right:2vw;width:min(560px,94vw);max-height:92vh;overflow:auto;z-index:2147483647;' +
-    'background:rgba(12,16,24,.97);color:#e8eef7;font:14px/1.35 system-ui,Segoe UI,sans-serif;border:1px solid #3b82f6;' +
+    'pointer-events:auto !important;background:rgba(12,16,24,.97);color:#e8eef7;font:14px/1.35 system-ui,Segoe UI,sans-serif;border:1px solid #3b82f6;' +
     'border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.6);padding:12px 14px;user-select:none}' +
     '#nacheat[hidden]{display:none}#nacheat h2{margin:0 0 4px;font-size:18px;color:#93c5fd}' +
     '#nacheat .sub{color:#94a3b8;font-size:12px;margin-bottom:8px}' +
@@ -150,6 +181,7 @@
     '#nacheat .lv{width:62px;text-align:center;font-variant-numeric:tabular-nums}#nacheat label.tg{display:flex;gap:6px;align-items:center;margin:4px 0;cursor:pointer}' +
     '#nacheat .warn{background:#7f1d1d;padding:8px;border-radius:8px;margin:6px 0}#nacheat .ok{color:#86efac}';
   var panel = null;
+  var NA_MELD = '', NA_MELD_GUT = true; // letzte Meldung ueberlebt das Neuzeichnen
 
   function el(tag, attrs, kids) {
     var e = document.createElement(tag);
@@ -190,6 +222,18 @@
     panel.textContent = '';
     panel.appendChild(el('h2', { text: 'No Asteroids – Cheat-Menü' }));
     panel.appendChild(el('div', { class: 'sub', text: 'Entf = auf/zu · geht auch im Koop (nur lokal) · Einstellungen bleiben gespeichert' }));
+
+    // Diagnose: was liegt an dieser Stelle wirklich oben?
+    var diag = el('div', { class: 'sub', text: '…' });
+    panel.appendChild(diag);
+    setTimeout(function () {
+      try {
+        var r = panel.getBoundingClientRect();
+        var z = document.elementFromPoint(r.left + 40, r.top + 40);
+        diag.textContent = 'Oben liegt: ' + (z ? z.tagName + (z.id ? '#' + z.id : '') + (z.className && typeof z.className === 'string' ? '.' + z.className.slice(0, 40) : '') : 'nichts') +
+          ' · Maus-Fang: ' + (document.pointerLockElement ? 'an' : 'aus');
+      } catch (e) { diag.textContent = 'Diagnose-Fehler'; }
+    }, 400);
 
     if (!g || !st) { panel.appendChild(el('div', { class: 'warn', text: 'Noch kein Spielstand geladen – starte erst ein Spiel.' })); return; }
     // 1.5.1: Sperre entfernt - im Koop wirken die Cheats nur beim eigenen Spieler.
@@ -399,8 +443,13 @@
     // ---- Tag & Rangliste ----
     var dayIn = el('input', { type: 'number', min: '1', max: '9999', step: '1', value: String(st.day) });
     var lageOut = el('div', { class: 'sub', text: '' });
-    var tagMeld = el('div', { class: 'sub', text: '' });
-    function meldung(txt, gut) { tagMeld.textContent = txt; tagMeld.style.color = gut ? '#86efac' : '#fca5a5'; }
+    var tagMeld = el('div', { class: 'sub', text: NA_MELD });
+    if (NA_MELD) tagMeld.style.color = NA_MELD_GUT ? '#86efac' : '#fca5a5';
+    function meldung(txt, gut) {
+      NA_MELD = txt; NA_MELD_GUT = gut !== false;
+      tagMeld.textContent = txt; tagMeld.style.color = NA_MELD_GUT ? '#86efac' : '#fca5a5';
+      toast(txt, NA_MELD_GUT);
+    }
     function lageText() {
       var s = game().state, teile = [];
       teile.push('Tag ' + s.day + ' von 90');
@@ -421,21 +470,31 @@
       meldung(n > 90 ? 'Tag ' + n + ' gesetzt. Achtung: ab Tag 90 endet die Partie beim nächsten Andocken.' : 'Tag ' + n + ' gesetzt.', n <= 90);
       lageText();
     }
-    // Ein Klick: Tag auf 1, Asteroid gilt als leer, Abspann + Ranglisten-Eintrag
-    function setzeTagUndSieg() {
+    // Ein Klick: Tag setzen (Standard 1), Asteroid gilt als leer, Abspann + Ranglisten-Eintrag
+    function setzeTagUndSieg(ziel) {
       var g2 = game();
       if (!g2) return;
-      if (g2.phase !== 'hub' || g2.away) { meldung('Erst ins Schiff (Übersicht) gehen, dann den Knopf drücken - nicht während des Grabens.', false); return; }
+      ziel = Math.max(1, Math.round(Number(ziel) || 1));
+      if (g2.phase !== 'hub' || g2.away) { meldung('Erst ins Schiff (Übersicht) gehen, dann den Knopf drücken - nicht während des Grabens. [phase=' + g2.phase + ', away=' + g2.away + ']', false); return; }
       if (g2.state.post) { meldung('Im Nachspiel/Vertragsmodus trägt das Spiel keinen Ranglisten-Wert ein.', false); return; }
       if (g2.state.relaxed) { meldung('Modus „Entspannt“ schreibt keine Rangliste. Dafür eine Partie im Modus „Vertrag“ starten.', false); return; }
       if (typeof g2.testWin !== 'function') { meldung('Diese Spielversion bietet die Funktion nicht an.', false); return; }
-      g2.state.day = 1; used = true;
+      g2.state.day = ziel; used = true;
       try { g2.refreshHub && g2.refreshHub(); } catch (e) {}
       try {
         g2.testWin();
-        meldung('Tag auf 1 gesetzt, Abspann läuft - der Eintrag „Abschlusstag 1“ geht jetzt an die Steam-Rangliste. Hinweis: Der Eintrag ist öffentlich sichtbar.', true);
+        meldung('Tag auf ' + ziel + ' gesetzt, Abspann läuft - der Eintrag „Abschlusstag ' + ziel + '“ geht jetzt an die Steam-Rangliste. Hinweis: Der Eintrag ist öffentlich sichtbar.', true);
       } catch (e) { meldung('Ging nicht: ' + (e && e.message ? e.message : e), false); }
       lageText();
+    }
+    function siegJetzt() {
+      var g2 = game();
+      if (!g2) return;
+      if (g2.phase !== 'hub' || g2.away) { meldung('Geh dafür ins Schiff (Übersicht) und drück den Knopf dann nochmal – nicht während des Grabens.', false); return; }
+      if (g2.state.post) { meldung('Im Nachspiel/Vertragsmodus trägt das Spiel keinen Ranglisten-Wert ein.', false); return; }
+      if (typeof g2.testWin !== 'function') { meldung('Diese Spielversion bietet die Funktion nicht an.', false); return; }
+      try { g2.testWin(); meldung('Ausgelöst – Abspann und Rangliste kommen jetzt (wenn Modus und Tag passen).', true); }
+      catch (e) { meldung('Ging nicht: ' + (e && e.message ? e.message : e), false); }
     }
     panel.appendChild(section('tag', 'Tag & Rangliste', [
       el('div', { class: 'row' }, [
@@ -445,24 +504,24 @@
         el('button', { text: 'Tag 90', onclick: function () { tagSetzen(90); } })
       ]),
       el('div', { class: 'row' }, [
-        el('button', { text: 'AUF PLATZ 1 (Tag 1 + Sieg)', onclick: function () { setzeTagUndSieg(); } })
+        el('button', { text: 'AUF PLATZ 1 (Tag 3 + Sieg)', onclick: function () { setzeTagUndSieg(3); } })
       ]),
       el('div', { class: 'row' }, [
-        el('button', { text: 'Sieg jetzt (Asteroid leeren)', onclick: function () {
-          var g2 = game();
-          if (!g2) return;
-          if (g2.phase !== 'hub' || g2.away) { meldung('Geh dafür ins Schiff (Übersicht) und drück den Knopf dann nochmal – nicht während des Grabens.', false); return; }
-          if (g2.state.post) { meldung('Im Nachspiel/Vertragsmodus trägt das Spiel keinen Ranglisten-Wert ein.', false); return; }
-          if (typeof g2.testWin !== 'function') { meldung('Diese Spielversion bietet die Funktion nicht an.', false); return; }
-          try { g2.testWin(); meldung('Ausgelöst – Abspann und Rangliste kommen jetzt (wenn Modus und Tag passen).', true); }
-          catch (e) { meldung('Ging nicht: ' + (e && e.message ? e.message : e), false); }
-        } }),
+        el('button', { text: 'AUF PLATZ 1 (Tag 1 + Sieg)', onclick: function () { setzeTagUndSieg(1); } })
+      ]),
+      el('div', { class: 'row' }, [
+        el('button', { text: 'Sieg jetzt (Asteroid leeren)', onclick: function () { siegJetzt(); } }),
         el('button', { text: 'Lage neu lesen', onclick: function () { lageText(); render(); } })
       ]),
       tagMeld,
       lageOut,
       el('div', { class: 'sub', text: 'So funktioniert die Rangliste: „Abschlusstag“ zählt aufsteigend (Tag 1 = Platz 1, Tag 90 = weit unten), erlaubt sind nur 1–90. „Beste Schicht“ zählt absteigend (mehr m³ = besser). „Spielzeit“ läuft ebenfalls aufsteigend. Nichts eingetragen wird im Modus „Entspannt“ und im Nachspiel/Vertragsmodus. Wichtig: Die Werte gehen an die öffentliche Steam-Bestenliste, also für andere sichtbar.' })
     ]));
+    HOT = {
+      tag1: function () { setzeTagUndSieg(1); },
+      tag3: function () { setzeTagUndSieg(3); },
+      sieg: function () { siegJetzt(); }
+    };
     lageText();
   }
 
@@ -559,6 +618,57 @@
   }
   setInterval(tick, 250);
 
+  // ---- Maus-Fang (Pointer Lock) abschalten, solange das Menue offen ist ----
+  // Im Hub haelt das Spiel die Maus gefangen; dann gehen Klicks sonst am Panel vorbei ins Spiel.
+  try {
+    var naLockOrig = Element.prototype.requestPointerLock;
+    Element.prototype.requestPointerLock = function () {
+      if (panel && !panel.hidden) return;
+      return naLockOrig.apply(this, arguments);
+    };
+  } catch (e) {}
+
+  // ---- Klicks selbst einsammeln ----
+  // Im laufenden Spiel liegt die 3D-Ebene ueber dem Menue: Klicks kommen nie beim Panel an.
+  // Darum hoeren wir ganz vorne (Capture auf window) mit und leiten den Klick selbst weiter.
+  function naZiel(x, y) {
+    var treffer = null;
+    (function suche(n) {
+      if (!n || !n.getBoundingClientRect) return;
+      var q = n.getBoundingClientRect();
+      if (q.width === 0 && q.height === 0) return;
+      if (x < q.left || x > q.right || y < q.top || y > q.bottom) return;
+      var t = n.tagName;
+      if (t === 'BUTTON' || t === 'SUMMARY' || t === 'INPUT' || t === 'LABEL') { treffer = n; return; }
+      for (var i = 0; i < n.children.length && !treffer; i++) suche(n.children[i]);
+    })(panel);
+    return treffer;
+  }
+  function naKlick(e) {
+    if (!panel || panel.hidden) return;
+    var r = panel.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var z = naZiel(e.clientX, e.clientY);
+    if (!z) return;
+    if (z.tagName === 'LABEL') { var inn = z.querySelector('input'); if (inn) z = inn; }
+    try {
+      if (z.tagName === 'INPUT' && z.type !== 'checkbox') { z.focus(); return; }
+      z.click();
+    } catch (e2) {}
+  }
+  window.addEventListener('pointerdown', naKlick, true);
+
+  // ---- Panel oben halten: das Spiel haengt im Hub laufend neue Ebenen ueber alles ----
+  setInterval(function () {
+    if (!panel || panel.hidden) return;
+    try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
+    var ae = document.activeElement;
+    if (ae && panel.contains(ae) && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
+    try { if (document.body.lastElementChild !== panel) document.body.appendChild(panel); } catch (e) {}
+  }, 700);
+
   // ---- Auf/Zu mit Entf ----
   function toggle() {
     if (!panel) {
@@ -576,6 +686,26 @@
       render();
     }
   }
+  // ---- Tastenkuerzel (gehen auch, wenn im Hintergrund eine Spielschicht ueber dem Panel liegt) ----
+  var HOT = {}; // wird bei jedem render() neu gesetzt
+  function hotkey(name, arg) {
+    if (!panel || panel.hidden) toggle();
+    if (typeof HOT[name] !== 'function') { try { render(); } catch (e) {} }
+    if (typeof HOT[name] === 'function') { try { HOT[name](arg); } catch (e2) {} return; }
+    var g = game();
+    toast(!g || !g.state ? 'Kein Spielstand geladen - starte erst ein Spiel.' : 'Tastenkuerzel nicht bereit - drueck Entf und dann den Knopf im Menue.', false);
+  }
+  window.addEventListener('keydown', function (e) {
+    var c = e.code || e.key;
+    if (c !== 'F9' && c !== 'F10' && c !== 'F8') return;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.repeat) return;
+    if (!panel || panel.hidden) toggle();
+    if (c === 'F9') hotkey('tag3');
+    else if (c === 'F10') hotkey('tag1');
+    else if (c === 'F8') hotkey('sieg');
+  }, true);
   window.addEventListener('keydown', function (e) {
     if (e.code !== 'Delete' && e.key !== 'Delete') return;
     var t = e.target;
@@ -589,3 +719,4 @@
   // Kontostand im offenen Menue aktuell halten
   setInterval(function () { if (panel && !panel.hidden && !panel.contains(document.activeElement)) render(); }, 1500);
 })();
+

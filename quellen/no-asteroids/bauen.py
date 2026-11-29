@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
 # Baut NoAsteroids-Cheat.asarpatch.json aus nacheat.js - Python-Port von bauen.js
+# Ab 1.5.12 ist der Patch wiederholbar: Er entfernt zuerst eine ältere Fassung
+# (1.5.x) aus dem Spielcode und setzt dann die neue ein. Dadurch klappt das
+# Update in der App auch dann, wenn die Mod vorher per Skript eingespielt wurde.
 import json, sys, io, os
 
 VERSION = sys.argv[2] if len(sys.argv) > 2 else '1.4.0'
@@ -33,6 +36,33 @@ for k in variablen:
         teile.append('%s:()=>{{%s}}' % (k, k))
 api = ','.join(teile)
 
+# ---- Aufräum-Regeln: entfernen eine ältere Cheat-Fassung restlos ----
+ALT_HTML = {
+    'name': 'Alten Cheat-Block entfernen',
+    'regex': True,
+    'alle': True,
+    'pflicht': False,
+    'suche': r'\n?<script>/\* NA-CHEAT [^ ]+ \*/[\s\S]*?</script>',
+    'ersatz': '',
+}
+ALT_HAKEN = [
+    {'name': 'Alter Haken Spielobjekt', 'regex': True, 'alle': True, 'pflicht': False,
+     'suche': r'__naHook=\(globalThis\.__naGame=this,globalThis\.__naApi=\{.{0,6000}?\},0\);',
+     'ersatz': ''},
+    {'name': 'Alter Haken Kaufen', 'regex': True, 'alle': True, 'pflicht': False,
+     'suche': r'spend\(e,t=!0\)\{if\(globalThis\.__naFree&&globalThis\.__naFree\(this\)\)return!0;',
+     'ersatz': 'spend(e,t=!0){'},
+    {'name': 'Alter Haken Schiffswaffen', 'regex': True, 'alle': True, 'pflicht': False,
+     'suche': r'\{if\(globalThis\.__naBlast\)\{let k_=globalThis\.__naBlast\([^)]*\);[^}]*\}',
+     'ersatz': '{'},
+    {'name': 'Alter Haken Drohnenanzahl', 'regex': True, 'alle': True, 'pflicht': False,
+     'suche': r'count:\(globalThis\.__naDrones\?globalThis\.__naDrones\(e,(1\+[\w$]+\(`swarm`\))\):1\+[\w$]+\(`swarm`\)\)',
+     'ersatz': 'count:$1'},
+    {'name': 'Alter Haken Erzpreise', 'regex': True, 'alle': True, 'pflicht': False,
+     'suche': r'\*\(globalThis\.__naMul\?globalThis\.__naMul\(t\):1\)',
+     'ersatz': ''},
+]
+
 spec = {
     'format': 1,
     'typ': 'asar-patch',
@@ -41,16 +71,17 @@ spec = {
     'asar': 'resources/app.asar',
     'exe': 'No Asteroids.exe',
     'marker': 'NA-CHEAT',
+    # Ältere Fassung darf überschrieben werden - die App bricht dann nicht mit
+    # "ist schon gepatcht" ab, sondern wendet den Patch einfach erneut an.
+    'ueberschreibbar': True,
     'dateien': [
         {
             'pfad': 'build/web/index.html',
-            'ersetzungen': [{
-                'name': 'Men\u00fc einbauen',
-                'suche': '<head>',
-                'regex': False,
-                'pflicht': True,
-                'ersatz': '<head>\n<script>/* NA-CHEAT %s */\n%s\n</script>' % (VERSION, menue),
-            }],
+            'ersetzungen': [
+                ALT_HTML,
+                {'name': 'Men\u00fc einbauen', 'suche': '<head>', 'regex': False, 'pflicht': True,
+                 'ersatz': '<head>\n<script>/* NA-CHEAT %s */\n%s\n</script>' % (VERSION, menue)},
+            ],
         },
         {
             'pfadAus': {
@@ -59,7 +90,7 @@ spec = {
                 'vorlage': 'build/web/assets/$1',
             },
             'variablen': variablen,
-            'ersetzungen': [
+            'ersetzungen': ALT_HAKEN + [
                 {'name': 'Spielobjekt', 'regex': True, 'pflicht': True,
                  'suche': r'([\w$]+)=class\{ctx;phase=`boot`;state;',
                  'ersatz': '$1=class{__naHook=(globalThis.__naGame=this,globalThis.__naApi={%s},0);ctx;phase=`boot`;state;' % api},

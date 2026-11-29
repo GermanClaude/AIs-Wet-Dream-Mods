@@ -112,6 +112,22 @@ function ersetze(text, e, vars, dateiName) {
     return gruppen ? (gruppen[Number(g)] ?? '') : m;
   });
   let i = -1; let laenge = 0; let neu = null;
+  if (e.regex && e.alle) {
+    // Alle Treffer ersetzen (z. B. Reste mehrerer alter Patch-Fassungen).
+    const re = new RegExp(e.suche, 'g');
+    let aus = ''; let letzte = 0; let m; let treffer = 0;
+    while ((m = re.exec(text)) !== null) {
+      if (!m[0].length) { re.lastIndex++; continue; }
+      aus += text.slice(letzte, m.index) + fuelle(e.ersatz, m);
+      letzte = m.index + m[0].length;
+      if (++treffer > 1000) break;
+    }
+    if (!treffer) {
+      if (e.pflicht !== false) throw new Error(`Stelle „${e.name || e.suche.slice(0, 40)}“ in ${dateiName} nicht gefunden – das Spiel wurde wohl aktualisiert. Bitte eine neue Version der Mod abwarten.`);
+      return { text, ok: false };
+    }
+    return { text: aus + text.slice(letzte), ok: true };
+  }
   if (e.regex) {
     const m = new RegExp(e.suche).exec(text);
     if (m) { i = m.index; laenge = m[0].length; neu = fuelle(e.ersatz, m); }
@@ -164,7 +180,9 @@ async function bereiteVor({ specDatei, spielPfad, tmpOrdner, sichererPfad }) {
     for (const e of d.ersetzungen || []) text = ersetze(text, e, vars, rel).text;
     geaendert.set(rel, Buffer.from(text, 'utf8'));
   }
-  if (markerGefunden) throw new Error('Das Spiel ist schon gepatcht (z. B. mit einem alten Skript). Bitte zuerst in Steam „Dateien auf Fehler prüfen“, dann nochmal installieren.');
+  // Ist die Mod schon im Spiel? Dann darf nur ein Patch darüber, der die alte Fassung selbst
+  // entfernt (spec.ueberschreibbar) – so klappt auch das Update einer per Skript eingespielten Mod.
+  if (markerGefunden && !spec.ueberschreibbar) throw new Error('Das Spiel ist schon gepatcht (z. B. mit einem alten Skript). Bitte zuerst in Steam „Dateien auf Fehler prüfen“, dann nochmal installieren.');
 
   fs.mkdirSync(tmpOrdner, { recursive: true });
   const ops = [];
@@ -218,4 +236,4 @@ function enthaeltMarker(pfad, marker) {
   } catch { return false; }
 }
 
-module.exports = { bereiteVor, fingerabdruck, enthaeltMarker, leseAsarKopf, knoten, leseEintrag, leseFuses, fs };
+module.exports = { bereiteVor, fingerabdruck, enthaeltMarker, leseAsarKopf, knoten, leseEintrag, leseFuses, ersetze, pruefeSpec, fs };
