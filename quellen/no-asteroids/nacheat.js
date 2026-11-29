@@ -1,4 +1,7 @@
 /* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
+   1.5.34: Geld in die gemeinsame Kasse. Im Koop gibt es nur EINE Kasse (die des Hosts):
+   als Host fuellt "Kasse +100 Mio" sie sofort fuer die ganze Crew, als Gast geht nur der
+   Crew-Befehl des Spiels (1000 alle 5 s, mehr laesst der Host nicht zu).
    1.5.33: Rang-Waechter - prueft bei jedem Spielstart (und dann alle 2 Minuten) die
    Steam-Rangliste "Abschlusstag" und holt Platz 1 automatisch zurueck: ist der Beste
    der anderen auf Tag N, wird Tag N-1 eingetragen (mindestens Tag 1). Schalter und
@@ -515,6 +518,57 @@
     wacheJetzt(true);
   }
 
+  // ---- Geld in die gemeinsame Kasse ---------------------------------------
+  // Im Koop gibt es EINE Kasse ("Crew-Kasse") - sie gehoert dem Host, Gaeste sehen nur
+  // seine Kopie davon. Darum:
+  //   * Als Host: credits setzen + changed() -> alle in der Crew haben es sofort.
+  //   * Als Gast: das Spiel nimmt von einem Gast nur den Crew-Befehl earnCrew an
+  //     (max. 1000 je Aufruf, hoechstens alle 5 Sekunden) - mehr laesst der Host nicht zu.
+  var geldTimer = null, geldRest = 0;
+  function geldText(t, gut) {
+    try {
+      var e2 = document.getElementById('na-geld-meld');
+      if (e2) { e2.textContent = t; e2.style.color = gut === false ? '#fca5a5' : '#86efac'; }
+    } catch (e) {}
+  }
+  function kasseVoll(betrag) {
+    var g = game();
+    if (!g || !g.state) return { ok: false, text: 'Kein Spielstand geladen.' };
+    if (istGast()) {
+      return { ok: false, text: 'Als Gast gehört die Kasse dem Host – nutze „Crew-Betrag senden“ (1000 alle 5 s).' };
+    }
+    g.state.credits = Math.max(0, Math.floor((Number(g.state.credits) || 0) + betrag));
+    used = true;
+    try { g.refreshHub && g.refreshHub(); } catch (e) {}
+    try { g.changed && g.changed(); } catch (e) {}
+    try { render(); } catch (e) {}
+    return { ok: true, text: 'Kasse um ' + fmt(betrag) + ' erhöht – neuer Stand ' + fmt(g.state.credits) + '. Alle in der Crew sehen es sofort.' };
+  }
+  function crewSenden(ziel) {
+    var g = game();
+    if (!g || !g.state) return { ok: false, text: 'Kein Spielstand geladen.' };
+    if (!istGast()) return kasseVoll(ziel);
+    if (geldTimer) { clearInterval(geldTimer); geldTimer = null; }
+    geldRest = Math.max(0, Math.floor(Number(ziel) || 0));
+    if (!geldRest) return { ok: false, text: 'Nichts zu senden.' };
+    function schritt() {
+      var gg = game();
+      if (!gg || !gg.state || geldRest <= 0) {
+        if (geldTimer) { clearInterval(geldTimer); geldTimer = null; }
+        geldText(geldRest > 0 ? 'Gestoppt – ' + fmt(geldRest) + ' nicht mehr gesendet.' : 'Fertig – alles in der Crew-Kasse.', geldRest <= 0);
+        return;
+      }
+      var teil = Math.min(1000, geldRest);
+      try { gg.earnCrew(teil); } catch (e) {}
+      geldRest -= teil;
+      var stand = Number((game() && game().state && game().state.credits) || 0);
+      geldText('Sende an die Kasse … ' + fmt(geldRest) + ' übrig · Kasse jetzt ' + fmt(stand), true);
+    }
+    schritt();
+    geldTimer = setInterval(schritt, 5200);
+    return { ok: true, text: 'Läuft: 1000 Einheiten alle 5 Sekunden in die gemeinsame Kasse (mehr nimmt das Spiel von einem Gast nicht an).' };
+  }
+
   // ---- Seil (Tether) zum Lander --------------------------------------------
   // Das Spiel rechnet: seconds = max(2, Weg / stats.tether) - stats.tether ist also das
   // Tempo in m/s, stats.tetherRange die Reichweite (tetherFar() prueft dagegen).
@@ -744,6 +798,17 @@
         el('button', { text: '+1 Mio', onclick: function () { addMoney(1e6); } }),
         el('button', { text: '+100 Mio', onclick: function () { addMoney(1e8); } })
       ]),
+      // ---- gemeinsame Kasse (Koop) ----
+      el('div', { class: 'row' }, [el('span', { class: 'nm', text: istGast()
+        ? 'Koop: du bist Gast – die Kasse gehört dem Host (dein Kontostand ist nur seine Kopie).'
+        : (online(g) ? 'Koop: du bist Host – Geld gilt sofort für die ganze Crew.' : 'Solo – Geld gilt für dich.') })]),
+      el('div', { class: 'row' }, [
+        el('button', { text: 'Kasse +1 Mio (für ALLE)', onclick: function () { var r = kasseVoll(1e6); geldText(r.text, r.ok); } }),
+        el('button', { text: 'Kasse +100 Mio (für ALLE)', onclick: function () { var r = kasseVoll(1e8); geldText(r.text, r.ok); } }),
+        el('button', { text: 'Crew-Kasse füllen (als Gast, 1000/5 s)', onclick: function () { var r = crewSenden(1e5); geldText(r.text, r.ok); } }),
+        el('button', { class: 'red', text: 'Stopp', onclick: function () { if (geldTimer) { clearInterval(geldTimer); geldTimer = null; } geldText('Senden gestoppt.', true); } })
+      ]),
+      el('div', { class: 'sub', id: 'na-geld-meld', text: '' }),
       el('label', { class: 'tg' }, [inf, el('span', { text: 'Unendlich Geld (Kontostand bleibt bei ' + fmt(S.infAmount) + ')' })]),
       el('label', { class: 'tg' }, [free, el('span', { text: 'Gratis kaufen (Geld wird beim Kaufen nicht abgezogen)' })]),
       (function () {
@@ -755,7 +820,8 @@
         var wa = el('input', { type: 'checkbox' }); wa.checked = !!S.walletAll;
         wa.addEventListener('change', function () { S.walletAll = wa.checked; save(); if (wa.checked) kasseAlle(); render(); });
         return el('label', { class: 'tg' }, [wa, el('span', { text: 'Kasse für alle freischalten (nur als Host): jeder darf kaufen - auch Nicht-Freunde und bei offener Lobby' })]);
-      })()
+      })(),
+      el('div', { class: 'sub', text: 'So läuft das Geld im Koop: es gibt genau EINE Kasse, und die führt der Host. Als Host genügt „Kasse +100 Mio“ – die Crew sieht und nutzt das Geld sofort (auch zum Einkaufen). Als Gast kann niemand die Kasse füllen: das Spiel nimmt von Gästen nur den kleinen Crew-Befehl an (1000 alle 5 s), alles andere lehnt der Host ab. „+1 Mio“/„+100 Mio“ (oben) und „Kontostand setzen“ wirken als Gast nur auf deiner Kopie und werden vom Host sofort überschrieben – dafür gibt es „Crew-Kasse füllen“.' })
     ]));
 
     // Ueberleben

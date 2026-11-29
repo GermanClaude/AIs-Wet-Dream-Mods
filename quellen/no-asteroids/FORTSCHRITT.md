@@ -1,5 +1,23 @@
 # No Asteroids – Cheat-Mod (Stand)
 
+## 1.5.34 – Geld in die gemeinsame Kasse
+- Wunsch: „den Leuten Geld geben / Geld ins gemeinsame Konto überweisen“.
+- Spielmechanik: Im Koop gibt es **eine** Crew-Kasse; `credits` gehört nicht zu den
+  lokalen Feldern (`BP`/`fre`), sondern wird vom Host an die Gäste verteilt. Gäste-Käufe
+  laufen über `commands` → Host. Geld vom Gast zum Host geht nur über `earnCrew`
+  (`earnCrew:{every:5}`, `earnCrew(e)` akzeptiert nur `0 < e <= u6e = 1000`) → max.
+  1000 Credits alle 5 s, mehr lässt der Host nicht zu. `payCrew` zieht ab, `bet` ist Einsatz.
+- Menü → Start → **Geld**:
+  - „Kasse +1 Mio (für ALLE)“ / „Kasse +100 Mio (für ALLE)`: als Host `state.credits`
+    erhöhen + `refreshHub()` + `changed()` → Broadcast an die Crew.
+  - „Crew-Kasse füllen (als Gast, 1000/5 s)“: `earnCrew`-Takt mit Fortschrittszeile
+    `#na-geld-meld` und Stopp-Knopf (Timer `geldTimer`).
+  - Rollenzeile sagt, ob Host/Gast/Solo – und ein Erklärtext, dass „+1 Mio“ als Gast nur
+    die eigene Kopie trifft (Host überschreibt sie).
+- Build: 123.930 Bytes, sha256 `f89cf464…00c4b`; `na_jscheck.py` OK; asar 663.791.714 Bytes,
+  Gegenprobe „Version 1.5.34, Marker 1, Haken 1x, naBlast 2x“, Cheat-Block 115.353 Zeichen,
+  0 Zeichen >127.
+
 ## 1.5.33 – Rang-Wächter (Platz 1 automatisch zurückholen)
 - Wunsch: „Bei jedem Spielstart prüfen, ob ich noch Platz 1 bin; wenn der Erste 7 Tage hat,
   stell 6 ein.“
