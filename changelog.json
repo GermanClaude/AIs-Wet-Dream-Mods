@@ -1,99 +1,109 @@
 [
-  {
-    "version": "0.2.8",
-    "datum": "2026-11-29",
-    "eintraege": [
-      {
-        "text": "Neue Mod-Art „Spiel-Patch (ASAR)“ für Electron-Spiele wie No Asteroids: Die App passt die Spieldatei lokal an, sichert das Original und legt es beim Deinstallieren zurück.",
-        "admin": false
-      },
-      {
-        "text": "Nach einem Spiel-Update erkennt die App, dass ein Spiel-Patch entfernt wurde, und bietet „Spiel-Update: neu anwenden“ an.",
-        "admin": false
-      },
-      {
-        "text": "Admin: *.asarpatch.json wird beim Hochladen automatisch als „Spiel-Patch (ASAR)“ erkannt.",
-        "admin": true
-      }
-    ]
-  },
-  {
-    "version": "0.2.7",
-    "datum": "2026-11-29",
-    "eintraege": [
-      {
-        "text": "Mods pro Spiel deaktivieren/aktivieren: Mit einem Klick auf „Vanilla“ liegen die Mod-Dateien wieder draußen, du kannst normal über Steam/Desktop spielen (z. B. wenn eine Mod das Spiel crashen lässt). „Mods aktivieren“ bringt alles zurück.",
-        "admin": false
-      }
-    ]
-  },
-  {
-    "version": "0.2.6",
-    "datum": "2026-11-29",
-    "eintraege": [
-      {
-        "text": "Mod-Updates werden jetzt deutlich angezeigt: Banner oben, Hinweis am Spiel, und vor dem Spielstart die Frage, ob erst aktualisiert werden soll.",
-        "admin": false
-      }
-    ]
-  },
-  {
-    "version": "0.2.5",
-    "datum": "2026-11-29",
-    "eintraege": [
-      {
-        "text": "Spiel über seine .exe-Datei auswählen – der Ordner wird automatisch ermittelt (praktisch für Spiele ohne Steam/Epic/GOG).",
-        "admin": false
-      }
-    ]
-  },
-  {
-    "version": "0.2.4",
-    "datum": "2026-11-29",
-    "eintraege": [
-      {
-        "text": "Beim Update zeigt die App jetzt vorher eine Übersicht „Das ist neu“ und fragt, ob heruntergeladen werden soll."
-      },
-      {
-        "text": "Spiele können ein Profilbild bekommen – die Liste zeigt dann Bilder statt Buchstaben.",
-        "admin": false
-      },
-      {
-        "text": "Profilbild pro Spiel hochladen, ändern und entfernen (Tab Spiele).",
-        "admin": true
-      },
-      {
-        "text": "Mods vollständig bearbeiten: Name, Autor, Kategorie, Beschreibung, Abhängigkeiten und Vorschaubild – ohne neuen Upload.",
-        "admin": true
-      },
-      {
-        "text": "Pro Spiel ein Standard-Mod-Loader (z. B. BepInEx), der bei neuen Mods automatisch als „Braucht“ vorgeschlagen wird.",
-        "admin": true
-      }
-    ]
-  },
-  {
-    "version": "0.2.3",
-    "datum": "2026-11-29",
-    "eintraege": [
-      {
-        "text": "Spiel-Profilbilder und vollständiges Bearbeiten von Mods.",
-        "admin": true
-      }
-    ]
-  },
-  {
-    "version": "0.2.2",
-    "datum": "2026-11-29",
-    "eintraege": [
-      {
-        "text": "Öffentliche Version ohne Admin-Bereich und „Mod einreichen“.",
-        "admin": false
-      },
-      {
-        "text": "Neue Kategorie Kosmetik; War Thunder als Spiel; Einreichen-Link einstellbar.",
-        "admin": true
-      }
-    ]
-  }
+ {
+  "version": "0.2.9",
+  "datum": "2026-11-29",
+  "eintraege": [
+   {
+    "text": "Behoben: Beim Neu-Installieren eines Spiel-Patches (ASAR) wurde das gesicherte Original verworfen - danach schlug das Installieren fehl. Das Original-Backup bleibt jetzt erhalten.",
+    "admin": false
+   }
+  ]
+ },
+ {
+  "version": "0.2.8",
+  "datum": "2026-11-29",
+  "eintraege": [
+   {
+    "text": "Neue Mod-Art „Spiel-Patch (ASAR)“ für Electron-Spiele wie No Asteroids: Die App passt die Spieldatei lokal an, sichert das Original und legt es beim Deinstallieren zurück.",
+    "admin": false
+   },
+   {
+    "text": "Nach einem Spiel-Update erkennt die App, dass ein Spiel-Patch entfernt wurde, und bietet „Spiel-Update: neu anwenden“ an.",
+    "admin": false
+   },
+   {
+    "text": "Admin: *.asarpatch.json wird beim Hochladen automatisch als „Spiel-Patch (ASAR)“ erkannt.",
+    "admin": true
+   }
+  ]
+ },
+ {
+  "version": "0.2.7",
+  "datum": "2026-11-29",
+  "eintraege": [
+   {
+    "text": "Mods pro Spiel deaktivieren/aktivieren: Mit einem Klick auf „Vanilla“ liegen die Mod-Dateien wieder draußen, du kannst normal über Steam/Desktop spielen (z. B. wenn eine Mod das Spiel crashen lässt). „Mods aktivieren“ bringt alles zurück.",
+    "admin": false
+   }
+  ]
+ },
+ {
+  "version": "0.2.6",
+  "datum": "2026-11-29",
+  "eintraege": [
+   {
+    "text": "Mod-Updates werden jetzt deutlich angezeigt: Banner oben, Hinweis am Spiel, und vor dem Spielstart die Frage, ob erst aktualisiert werden soll.",
+    "admin": false
+   }
+  ]
+ },
+ {
+  "version": "0.2.5",
+  "datum": "2026-11-29",
+  "eintraege": [
+   {
+    "text": "Spiel über seine .exe-Datei auswählen – der Ordner wird automatisch ermittelt (praktisch für Spiele ohne Steam/Epic/GOG).",
+    "admin": false
+   }
+  ]
+ },
+ {
+  "version": "0.2.4",
+  "datum": "2026-11-29",
+  "eintraege": [
+   {
+    "text": "Beim Update zeigt die App jetzt vorher eine Übersicht „Das ist neu“ und fragt, ob heruntergeladen werden soll."
+   },
+   {
+    "text": "Spiele können ein Profilbild bekommen – die Liste zeigt dann Bilder statt Buchstaben.",
+    "admin": false
+   },
+   {
+    "text": "Profilbild pro Spiel hochladen, ändern und entfernen (Tab Spiele).",
+    "admin": true
+   },
+   {
+    "text": "Mods vollständig bearbeiten: Name, Autor, Kategorie, Beschreibung, Abhängigkeiten und Vorschaubild – ohne neuen Upload.",
+    "admin": true
+   },
+   {
+    "text": "Pro Spiel ein Standard-Mod-Loader (z. B. BepInEx), der bei neuen Mods automatisch als „Braucht“ vorgeschlagen wird.",
+    "admin": true
+   }
+  ]
+ },
+ {
+  "version": "0.2.3",
+  "datum": "2026-11-29",
+  "eintraege": [
+   {
+    "text": "Spiel-Profilbilder und vollständiges Bearbeiten von Mods.",
+    "admin": true
+   }
+  ]
+ },
+ {
+  "version": "0.2.2",
+  "datum": "2026-11-29",
+  "eintraege": [
+   {
+    "text": "Öffentliche Version ohne Admin-Bereich und „Mod einreichen“.",
+    "admin": false
+   },
+   {
+    "text": "Neue Kategorie Kosmetik; War Thunder als Spiel; Einreichen-Link einstellbar.",
+    "admin": true
+   }
+  ]
+ }
 ]
