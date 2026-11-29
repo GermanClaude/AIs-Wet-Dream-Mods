@@ -61,3 +61,15 @@ dahinter bjustincobb Tag 6.
 - Spielversion 1.0.11 (Build 0c2250cf8). Bei einem Spiel-Update Patch neu einspielen.
 - Ältere Sicherungen der asar liegen unter `resources\app.asar.bak-*`.
 - Die Rangliste ist öffentlich – Eintrag für andere sichtbar.
+
+## 1.5.19 – Startfehler behoben ("Unexpected token ?")
+- Fehlerbild im Spiel: "THE GAME COULD NOT START / SyntaxError: Unexpected token '?'".
+- Ursache: der 1.5.18-Haken erzeugte `Ra=e=>{...}??Fa[0]` – ein Block-Pfeil (`=>{}`) ist ein
+  Ausdruck, dahinter ist `??` ungueltig. Der Anhang `??Standardwerkzeug` muss mit in den Block.
+- Fix in bauen.py: Suchmuster faengt den Anhang `(?:\?\?[\w$.]+(?:\[[^\]]*\])?)?` als Gruppe 5 mit,
+  Ersatz: `$1=e=>{let _d=$2.find($3=>$4.id===e)$5;return globalThis.__naTool?globalThis.__naTool(_d):_d}`.
+  Der ALT_HAKEN-Aufraeumer nimmt den Anhang ebenfalls mit und gibt ihn zurueck -> Update aus der
+  kaputten 1.5.18 heraus moeglich.
+- Pruefung: `node --check` auf die gepatchte build/web/assets/index-*.js = OK (vorher Fehler).
+- Installiert (548.992.765 Bytes), Sicherung `app.asar.bak-cheat1518-kaputt`, Katalog 1.5.19
+  (60.845 Bytes, sha256 d7bc6272…, Commit e933dac), Zustand 1.5.19, Spiel startet wieder.
