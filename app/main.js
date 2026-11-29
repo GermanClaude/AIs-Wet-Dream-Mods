@@ -133,6 +133,7 @@ function registriereIpc() {
   handle('mod:werkzeugordner', async (modId) => { const e = installer.installierte()[modId]; if (e && e.werkzeugOrdner && fs.existsSync(e.werkzeugOrdner)) await shell.openPath(e.werkzeugOrdner); return true; });
 
   handle('update:pruefen', async () => updater.pruefe());
+  handle('update:herunterladen', async () => updater.herunterladen());
   handle('update:installieren', async () => { updater.installiereJetzt(); return true; });
 
   handle('link:oeffnen', async (url) => {

@@ -39,6 +39,7 @@ function ladeConfig({ istGepackt = false, env = process.env } = {}) {
     if (env.AWD_DOWNLOAD_HOSTS) c.downloadHosts.push(...env.AWD_DOWNLOAD_HOSTS.split(',').map((s) => s.trim()).filter(Boolean));
   }
   c.katalogUrl = `${c.raw}/${c.owner}/${c.repo}/${c.branch}/katalog.json`;
+  c.changelogUrl = `${c.raw}/${c.owner}/${c.repo}/${c.branch}/changelog.json`;
   c.repoUrl = `https://github.com/${c.owner}/${c.repo}`;
   return c;
 }

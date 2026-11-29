@@ -124,6 +124,18 @@ function steamSpiel(steam, appid, name, ordner, dateien) {
   }
   console.log('Admin-Tabs: alle rendern sauber (kein [object]).');
 
+  // Update-Übersicht (Pop-up „Das ist neu“) – mit gefälschtem Update-Zustand sichtbar machen.
+  await win.evaluate(() => {
+    S.update = { zustand: 'verfuegbar', version: '0.2.5', portable: false, notizen: ['Spiel-Profilbilder in der Liste', 'Pro Spiel ein Standard-Mod-Loader', 'Mods vollständig bearbeiten'] };
+    zeigeUpdateDialog();
+  });
+  await win.waitForSelector('.dialog:has-text("Das ist neu")');
+  await bild('12-update-uebersicht');
+  const hatPunkte = await win.$$eval('.dialog li', (ls) => ls.length);
+  if (hatPunkte < 3) throw new Error('Update-Übersicht zeigt die Neuerungen nicht');
+  console.log('Update-Übersicht: Pop-up zeigt die Neuerungen.');
+  await win.click('.dialog button:has-text("Später")');
+
   await app.close();
 
   // Zweiter Durchlauf: öffentliche Version – es darf KEINEN Admin-Reiter geben.

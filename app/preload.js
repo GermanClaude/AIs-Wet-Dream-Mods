@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('awd', {
   linkOeffnen: rufe('link:oeffnen'),
   einreichenOeffnen: rufe('einreichen:oeffnen'),
   updatePruefen: rufe('update:pruefen'),
+  updateHerunterladen: rufe('update:herunterladen'),
   updateInstallieren: rufe('update:installieren'),
   beiUpdate: (fn) => { const h = (_e, d) => fn(d); ipcRenderer.on('update', h); return () => ipcRenderer.removeListener('update', h); },
   admin: {

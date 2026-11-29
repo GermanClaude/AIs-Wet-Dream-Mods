@@ -379,7 +379,7 @@ async function starteExe(modId, pfad) {
 function neuesFormular() {
   return { modId: '', spiel: '', name: '', version: '1.0.0', kategorie: 'mod', beschreibung: '', nurEinzelspieler: false, abhaengigkeiten: [], dateien: [], bild: null, bildUrl: null };
 }
-function neuesSpielFormular() { return { id: '', name: '', steam: '', ordner: '', exe: '', ziele: '', hinweis: '', epicNamen: '', gogNamen: '' }; }
+function neuesSpielFormular() { return { id: '', name: '', steam: '', ordner: '', exe: '', ziele: '', hinweis: '', epicNamen: '', gogNamen: '', standardLoader: '' }; }
 
 function feld(label, input, { voll = false, hilfe = null } = {}) {
   return h('div', { class: `feld ${voll ? 'voll' : ''}` }, h('label', {}, label), input, hilfe ? h('small', {}, hilfe) : null);
@@ -499,7 +499,7 @@ function adminUpload() {
 
   const spielSel = h('select', {}, h('option', { value: '' }, '– Spiel wählen –'), S.spiele.map((s) => h('option', { value: s.id }, s.name)));
   spielSel.value = F.spiel;
-  spielSel.addEventListener('change', () => { Object.assign(F, neuesFormular(), { spiel: spielSel.value }); zeichneNeu(); });
+  spielSel.addEventListener('change', () => { const g = spielVon(spielSel.value); Object.assign(F, neuesFormular(), { spiel: spielSel.value, abhaengigkeiten: g && g.standardLoader && g.standardLoader !== F.modId ? [g.standardLoader] : [] }); zeichneNeu(); });
 
   const vorhandene = F.spiel ? S.mods.filter((m) => m.spiel === F.spiel) : [];
   const modSel = h('select', {}, h('option', { value: '' }, '– Neue Mod –'), vorhandene.map((m) => h('option', { value: m.id }, `${m.name} (v${m.version})`)));
@@ -687,16 +687,25 @@ function bearbeiteMod(m) {
 
 function adminSpiele() {
   const zieleText = (z) => Object.entries(z || {}).map(([k, v]) => `${k} = ${v}`).join('\n');
-  const ladeInsFormular = (s) => { Object.assign(G, { id: s.id || '', name: s.name || '', steam: s.steam || s.appid || '', ordner: (s.ordner || []).join(', '), exe: s.exe || '', ziele: zieleText(s.ziele), hinweis: s.hinweis || '', epicNamen: (s.epicNamen || []).join(', '), gogNamen: (s.gogNamen || []).join(', ') }); zeichne(); };
+  const ladeInsFormular = (s) => { Object.assign(G, { id: s.id || '', name: s.name || '', steam: s.steam || s.appid || '', ordner: (s.ordner || []).join(', '), exe: s.exe || '', ziele: zieleText(s.ziele), hinweis: s.hinweis || '', epicNamen: (s.epicNamen || []).join(', '), gogNamen: (s.gogNamen || []).join(', '), standardLoader: s.standardLoader || '' }); zeichne(); };
   const speichern = async () => {
     const ziele = {};
     for (const zeile of String(G.ziele).split('\n')) { const m = zeile.match(/^\s*([a-z0-9-]+)\s*=\s*(.+?)\s*$/i); if (m) ziele[m[1].toLowerCase()] = m[2].replace(/\\/g, '/'); }
     try {
-      setzeZustand(await ruf(awd.admin.spielSpeichern({ id: G.id || slug(G.name), name: G.name.trim(), steam: G.steam || undefined, ordner: G.ordner, exe: G.exe.trim() || undefined, ziele, hinweis: G.hinweis.trim() || undefined, epicNamen: G.epicNamen, gogNamen: G.gogNamen })));
+      setzeZustand(await ruf(awd.admin.spielSpeichern({ id: G.id || slug(G.name), name: G.name.trim(), steam: G.steam || undefined, ordner: G.ordner, exe: G.exe.trim() || undefined, ziele, hinweis: G.hinweis.trim() || undefined, epicNamen: G.epicNamen, gogNamen: G.gogNamen, standardLoader: G.standardLoader || null })));
       toast(`${G.name} gespeichert.`, 'gut');
       Object.assign(G, neuesSpielFormular());
       zeichne();
     } catch { /* Meldung */ }
+  };
+  // Dropdown: Mod-Loader-Mods dieses Spiels als Standard-Loader wählbar.
+  const standardLoaderWahl = () => {
+    const loader = S.mods.filter((m) => m.spiel === G.id && m.kategorie === 'loader');
+    const sel = h('select', {}, h('option', { value: '' }, loader.length ? '– keiner –' : '– erst einen Mod-Loader hochladen –'), loader.map((m) => h('option', { value: m.id }, m.name)));
+    sel.value = loader.some((m) => m.id === G.standardLoader) ? G.standardLoader : '';
+    sel.disabled = !loader.length;
+    sel.addEventListener('change', () => { G.standardLoader = sel.value; });
+    return sel;
   };
   const unbekannt = S.unbekannteInstallationen || [];
   return [
@@ -713,7 +722,8 @@ function adminSpiele() {
         feld('Epic-Namen', eingabe(G, 'epicNamen', { placeholder: 'optional' })),
         feld('GOG-Namen', eingabe(G, 'gogNamen', { placeholder: 'optional' })),
         feld('Mod-Ziele (eins pro Zeile: name = Pfad)', eingabe(G, 'ziele', { mehrzeilig: true, placeholder: 'win64 = Phoenix/Binaries/Win64\npaks = Phoenix/Content/Paks/~mods' }), { voll: true, hilfe: 'In Mods wählbar als @name. Pfade immer relativ zum Spielordner.' }),
-        feld('Hinweis für Nutzer', eingabe(G, 'hinweis', { placeholder: 'z. B. Cheats nur im Einzelspieler' }), { voll: true })),
+        feld('Hinweis für Nutzer', eingabe(G, 'hinweis', { placeholder: 'z. B. Cheats nur im Einzelspieler' }), { voll: true }),
+        feld('Standard-Mod-Loader', standardLoaderWahl(), { voll: true, hilfe: 'Wird bei neuen Mods für dieses Spiel automatisch als „Braucht“ vorgeschlagen (z. B. BepInEx). Muss vorher als Mod-Loader-Mod hochgeladen sein.' })),
       h('div', { class: 'knopfreihe', style: { marginTop: '16px' } },
         h('button', { class: 'knopf', onclick: () => { Object.assign(G, neuesSpielFormular()); zeichne(); } }, 'Leeren'),
         h('button', { class: 'knopf haupt-k', onclick: speichern }, 'Spiel speichern'))),
@@ -755,9 +765,12 @@ function zeichneBanner() {
   if (u.zustand === 'fertig') {
     b.hidden = false; b.className = 'banner info';
     b.append(`Update auf AIs Wet Dream ${u.version} ist bereit.`, h('button', { class: 'knopf haupt-k', onclick: async () => { try { await ruf(awd.updateInstallieren()); } catch { /* Meldung */ } } }, 'Jetzt neu starten'));
-  } else if (u.zustand === 'manuell') {
+  } else if (u.zustand === 'verfuegbar') {
     b.hidden = false; b.className = 'banner info';
-    b.append(`Neue Version von AIs Wet Dream: ${u.version}`, h('button', { class: 'knopf', onclick: () => awd.linkOeffnen(u.download) }, 'Herunterladen'));
+    b.append(`Update verfügbar: AIs Wet Dream ${u.version}`, h('button', { class: 'knopf haupt-k', onclick: zeigeUpdateDialog }, 'Ansehen & herunterladen'));
+  } else if (u.zustand === 'laedt') {
+    b.hidden = false; b.className = 'banner info';
+    b.append(`Lade Update ${u.version} … ${u.prozent || 0} %`);
   } else if (S.katalog.fehler) {
     b.hidden = false; b.className = 'banner';
     b.append(S.katalog.fehler, h('button', { class: 'knopf', onclick: async () => setzeZustand(await ruf(awd.katalogLaden())) }, 'Erneut versuchen'));
@@ -768,11 +781,42 @@ function updateText() {
   const u = S.update || {};
   return {
     entwicklung: 'Entwickler-Fassung', 'bereit-zu-pruefen': '', suche: 'suche Updates …', aktuell: 'aktuell',
-    laedt: `lade v${u.version} … ${u.prozent || 0} %`, fertig: `v${u.version} bereit`, manuell: `v${u.version} verfügbar`, fehler: `Update: ${u.fehler || 'Fehler'}`,
+    verfuegbar: `v${u.version} verfügbar`, laedt: `lade v${u.version} … ${u.prozent || 0} %`, fertig: `v${u.version} bereit`, fehler: `Update: ${u.fehler || 'Fehler'}`,
   }[u.zustand] || '';
 }
 
-awd.beiUpdate((st) => { if (!S) return; S.update = st; zeichneSeite(); zeichneBanner(); });
+let updateDialogGezeigt = null;
+// Zeigt vor dem Download eine Übersicht „Das ist neu“ und fragt, ob heruntergeladen werden soll.
+function zeigeUpdateDialog() {
+  const u = S.update || {};
+  if (u.zustand !== 'verfuegbar') return;
+  const notizen = u.notizen || [];
+  const laden = async () => {
+    if (u.portable) { awd.linkOeffnen(u.download); schliesseDialog(); return; }
+    schliesseDialog();
+    try { await ruf(awd.updateHerunterladen()); } catch { /* Meldung */ }
+  };
+  dialog([
+    h('div', { class: 'dkopf' }, h('h2', {}, `Update auf AIs Wet Dream ${u.version}`), h('button', { class: 'mini x', onclick: schliesseDialog }, '✕')),
+    h('div', { class: 'dinhalt' },
+      h('p', { class: 'besch' }, 'Möchtest du dieses Update herunterladen?'),
+      notizen.length ? h('div', {}, h('div', { style: { color: 'var(--leise)', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '.6px', marginBottom: '6px' } }, 'Das ist neu'),
+        h('ul', { style: { margin: '0 0 8px', paddingLeft: '20px', lineHeight: '1.7' } }, notizen.map((t) => h('li', {}, t))))
+        : h('div', { class: 'infobox' }, 'Zu dieser Version gibt es keine Detailangaben.'),
+      u.portable ? h('div', { class: 'infobox' }, 'Du nutzt die portable Fassung – sie öffnet die Download-Seite, du ersetzt die Datei dann selbst.') : null,
+      h('div', { class: 'knopfreihe', style: { marginTop: '14px' } },
+        h('button', { class: 'knopf', onclick: schliesseDialog }, 'Später'),
+        h('button', { class: 'knopf haupt-k', onclick: laden }, u.portable ? 'Download öffnen' : 'Jetzt herunterladen'))),
+  ]);
+}
+
+awd.beiUpdate((st) => {
+  if (!S) return;
+  S.update = st;
+  // Pop-up genau einmal je Version automatisch zeigen.
+  if (st.zustand === 'verfuegbar' && updateDialogGezeigt !== st.version) { updateDialogGezeigt = st.version; zeigeUpdateDialog(); }
+  zeichneSeite(); zeichneBanner();
+});
 
 // ---------- Zeichnen ----------
 function zeichne() {

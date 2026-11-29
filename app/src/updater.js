@@ -13,6 +13,7 @@ const PRUEF_ABSTAND_MS = 4 * 60 * 60 * 1000;
 class AppUpdater {
   constructor({ app, config, fetchFn, beiAenderung, oeffentlich = false }) {
     this.app = app;
+    this.config = config;
     this.feed = config.updateFeed || `https://github.com/${config.owner}/${config.repo}/releases/latest/download`;
     this.fetchFn = fetchFn;
     this.beiAenderung = beiAenderung || (() => {});
@@ -40,15 +41,48 @@ class AppUpdater {
     this.au = autoUpdater;
     autoUpdater.setFeedURL({ provider: 'generic', url: this.feed, channel: this.kanal });
     autoUpdater.channel = this.kanal;
-    autoUpdater.autoDownload = true;
+    autoUpdater.autoDownload = false; // erst fragen, dann laden
     autoUpdater.autoInstallOnAppQuit = true;
     autoUpdater.logger = null;
-    autoUpdater.on('checking-for-update', () => this.setze({ zustand: 'suche', fehler: null }));
+    autoUpdater.on('checking-for-update', () => { if (this.status.zustand !== 'laedt') this.setze({ zustand: 'suche', fehler: null }); });
     autoUpdater.on('update-not-available', () => this.setze({ zustand: 'aktuell' }));
-    autoUpdater.on('update-available', (i) => this.setze({ zustand: 'laedt', version: i.version, prozent: 0 }));
+    autoUpdater.on('update-available', async (i) => this.setze({ zustand: 'verfuegbar', version: i.version, portable: false, notizen: await this.holeNotizen(i.version) }));
     autoUpdater.on('download-progress', (p) => this.setze({ zustand: 'laedt', prozent: Math.round(p.percent || 0) }));
     autoUpdater.on('update-downloaded', (i) => this.setze({ zustand: 'fertig', version: i.version, prozent: 100 }));
     autoUpdater.on('error', (e) => this.setze({ zustand: 'fehler', fehler: kurz(e) }));
+  }
+
+  // Lädt die „Was ist neu“-Liste aus changelog.json und filtert für die öffentliche Version Admin-Punkte weg.
+  async holeNotizen(zielVersion) {
+    if (!this.config.changelogUrl) return [];
+    try {
+      const r = await this.fetchFn(`${this.config.changelogUrl}?t=${Date.now()}`, { redirect: 'follow', cache: 'no-store' });
+      if (!r.ok) return [];
+      const liste = await r.json();
+      const jetzt = this.app.getVersion();
+      const out = [];
+      for (const v of Array.isArray(liste) ? liste : []) {
+        if (!v || !v.version) continue;
+        if (vergleicheVersion(v.version, jetzt) <= 0) continue; // schon installiert
+        if (zielVersion && vergleicheVersion(v.version, zielVersion) > 0) continue; // neuer als das Angebot
+        for (const e of v.eintraege || []) {
+          const text = typeof e === 'string' ? e : (e && e.text);
+          const nurAdmin = typeof e === 'object' && e && e.admin;
+          if (!text) continue;
+          if (this.oeffentlich && nurAdmin) continue; // Spieler sehen keine Admin-/Upload-Punkte
+          out.push(text);
+        }
+      }
+      return out;
+    } catch { return []; }
+  }
+
+  // Startet den Download, nachdem der Nutzer im Pop-up zugestimmt hat (nur installierte Fassung).
+  async herunterladen() {
+    if (!this.au) throw new Error('Diese (portable) Fassung kann sich nicht selbst aktualisieren – bitte von Hand herunterladen.');
+    this.setze({ zustand: 'laedt', prozent: 0 });
+    try { await this.au.downloadUpdate(); } catch (e) { this.setze({ zustand: 'fehler', fehler: kurz(e) }); }
+    return this.status;
   }
 
   // Liest die Version aus dem Kanal-yml (für die portable Fassung und als Rückfall).
@@ -71,7 +105,7 @@ class AppUpdater {
     try {
       const v = await this.neuesteVersion();
       if (v && vergleicheVersion(v, this.app.getVersion()) > 0) {
-        this.setze({ zustand: 'manuell', version: v, download: `${this.feed}/${this.exeName(this.portable ? 'portable' : 'Setup')}` });
+        this.setze({ zustand: 'verfuegbar', version: v, portable: true, download: `${this.feed}/${this.exeName(this.portable ? 'portable' : 'Setup')}`, notizen: await this.holeNotizen(v) });
       } else this.setze({ zustand: 'aktuell' });
     } catch (e) { this.setze({ zustand: 'fehler', fehler: kurz(e) }); }
     return this.status;

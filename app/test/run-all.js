@@ -285,6 +285,21 @@ function schnappschuss(ordner) {
     assert.equal((await fetch(url)).status, 404);
   });
 
+  await test('Standard-Loader pro Spiel: gültiger Loader bleibt, ungültiger wird verworfen, klebt beim Teil-Speichern', async () => {
+    const hl = spieleZusammenfuehren(katalog.daten.spiele).find((x) => x.id === 'hogwarts-legacy');
+    let k = await admin.speichereSpiel({ ...hl, standardLoader: 'hogwarts-legacy/ue4ss' });
+    assert.equal(k.spiele.find((s) => s.id === 'hogwarts-legacy').standardLoader, 'hogwarts-legacy/ue4ss');
+    // Teil-Speichern ohne standardLoader behält ihn
+    k = await admin.speichereSpiel({ id: 'hogwarts-legacy', name: 'Hogwarts Legacy', steam: 990080, ordner: ['Hogwarts Legacy'], ziele: hl.ziele });
+    assert.equal(k.spiele.find((s) => s.id === 'hogwarts-legacy').standardLoader, 'hogwarts-legacy/ue4ss');
+    // Keine Cheat-Mod (kein Loader) als Standard-Loader -> verworfen
+    k = await admin.speichereSpiel({ ...hl, standardLoader: 'hogwarts-legacy/unendlich-ausdauer' });
+    assert.equal(k.spiele.find((s) => s.id === 'hogwarts-legacy').standardLoader, undefined);
+    // Leeren
+    k = await admin.speichereSpiel({ ...hl, standardLoader: '' });
+    assert.equal(k.spiele.find((s) => s.id === 'hogwarts-legacy').standardLoader, undefined);
+  });
+
   console.log('\nApp-Update:');
   await test('Updater: keine Version → Hinweis, neuere Version → Download-Knopf, gleiche → aktuell', async () => {
     const { AppUpdater } = require('../src/updater');
@@ -295,7 +310,7 @@ function schnappschuss(ordner) {
     assert.equal(u.status.zustand, 'aktuell');
     mock.zustand.appVersion = '0.3.0';
     await u.pruefe();
-    assert.equal(u.status.zustand, 'manuell');
+    assert.equal(u.status.zustand, 'verfuegbar');
     assert.equal(u.status.version, '0.3.0');
     assert.match(u.status.download, /AIs-Wet-Dream-portable\.exe$/);
     const up = new AppUpdater({ app: appFake, config, fetchFn, oeffentlich: true });
@@ -307,6 +322,25 @@ function schnappschuss(ordner) {
     assert.equal(u.status.zustand, 'aktuell');
     delete process.env.PORTABLE_EXECUTABLE_FILE;
   });
+  await test('Update-Changelog: filtert installierte Versionen und (öffentlich) Admin-Punkte', async () => {
+    const { AppUpdater } = require('../src/updater');
+    const changelog = [
+      { version: '0.3.0', eintraege: [{ text: 'Spieler-Neuerung' }, { text: 'Admin-Kram', admin: true }] },
+      { version: '0.2.5', eintraege: ['Nur Text'] },
+      { version: '0.2.0', eintraege: [{ text: 'alt, schon installiert' }] },
+    ];
+    const fakeFetch = async () => ({ ok: true, json: async () => changelog });
+    const appFake = { isPackaged: true, getVersion: () => '0.2.4' };
+    const admin1 = new AppUpdater({ app: appFake, config, fetchFn: fakeFetch, oeffentlich: false });
+    const n1 = await admin1.holeNotizen('0.3.0');
+    assert.deepEqual(n1, ['Spieler-Neuerung', 'Admin-Kram', 'Nur Text']);
+    const pub = new AppUpdater({ app: appFake, config, fetchFn: fakeFetch, oeffentlich: true });
+    const n2 = await pub.holeNotizen('0.3.0');
+    assert.deepEqual(n2, ['Spieler-Neuerung', 'Nur Text'], 'öffentlich: Admin-Punkt ausgeblendet');
+    // Angebot nur bis 0.2.5 -> 0.3.0 nicht dabei
+    assert.deepEqual(await pub.holeNotizen('0.2.5'), ['Nur Text']);
+  });
+
   await test('War Thunder: Visiere landen in UserSights', async () => {
     const { zielAufloesen } = require('../src/games');
     const wt = spieleZusammenfuehren([]).find((s) => s.id === 'war-thunder');

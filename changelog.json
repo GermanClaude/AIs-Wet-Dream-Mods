@@ -1,0 +1,28 @@
+[
+  {
+    "version": "0.2.4",
+    "datum": "2026-11-29",
+    "eintraege": [
+      { "text": "Beim Update zeigt die App jetzt vorher eine Übersicht „Das ist neu“ und fragt, ob heruntergeladen werden soll." },
+      { "text": "Spiele können ein Profilbild bekommen – die Liste zeigt dann Bilder statt Buchstaben.", "admin": false },
+      { "text": "Profilbild pro Spiel hochladen, ändern und entfernen (Tab Spiele).", "admin": true },
+      { "text": "Mods vollständig bearbeiten: Name, Autor, Kategorie, Beschreibung, Abhängigkeiten und Vorschaubild – ohne neuen Upload.", "admin": true },
+      { "text": "Pro Spiel ein Standard-Mod-Loader (z. B. BepInEx), der bei neuen Mods automatisch als „Braucht“ vorgeschlagen wird.", "admin": true }
+    ]
+  },
+  {
+    "version": "0.2.3",
+    "datum": "2026-11-29",
+    "eintraege": [
+      { "text": "Spiel-Profilbilder und vollständiges Bearbeiten von Mods.", "admin": true }
+    ]
+  },
+  {
+    "version": "0.2.2",
+    "datum": "2026-11-29",
+    "eintraege": [
+      { "text": "Öffentliche Version ohne Admin-Bereich und „Mod einreichen“.", "admin": false },
+      { "text": "Neue Kategorie Kosmetik; War Thunder als Spiel; Einreichen-Link einstellbar.", "admin": true }
+    ]
+  }
+]

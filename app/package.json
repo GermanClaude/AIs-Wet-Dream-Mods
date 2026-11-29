@@ -1,7 +1,7 @@
 {
   "name": "ais-wet-dream",
   "productName": "AIs Wet Dream",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "AIs Wet Dream – Mod-Manager: Mods, Cheat-Menüs, Kosmetik und Erweiterungen für viele Spiele, mit einem Klick installieren.",
   "main": "main.js",
   "private": true,

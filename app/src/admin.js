@@ -348,11 +348,15 @@ class Admin {
       if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`Zielname „${name}“: nur a-z, 0-9, -`);
       if (/(^|[\\/])\.\.([\\/]|$)/.test(rel) || /^([a-zA-Z]:|[\\/])/.test(rel)) throw new Error(`Ziel „${name}“ muss ein relativer Pfad im Spielordner sein.`);
     }
+    if (s.standardLoader === '' || s.standardLoader === null) delete s.standardLoader;
     delete s.eingebaut;
     delete s.pfad; delete s.quelle; delete s.appid; // Laufzeit-Felder gehören nicht in den Katalog
     return this.aendereKatalog(`Spiel: ${s.name}`, (k) => {
       const alt = k.spiele.find((x) => x.id === s.id);
-      if (s.bild === undefined && alt && alt.bild) s.bild = alt.bild; // vorhandenes Profilbild behalten
+      // Klebrige Felder (Bild, Standard-Loader) beim Teil-Speichern behalten.
+      for (const f of ['bild', 'standardLoader']) if (s[f] === undefined && alt && alt[f] !== undefined) s[f] = alt[f];
+      // Standard-Loader muss eine Mod-Loader-Mod desselben Spiels sein, sonst raus.
+      if (s.standardLoader) { const lm = k.mods.find((m) => m.id === s.standardLoader); if (!lm || lm.spiel !== s.id || lm.kategorie !== 'loader') delete s.standardLoader; }
       k.spiele = k.spiele.filter((x) => x.id !== s.id);
       k.spiele.push(s);
     });
