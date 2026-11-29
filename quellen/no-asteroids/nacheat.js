@@ -1,4 +1,5 @@
 /* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
+   1.5.13: F9 setzt Tag 5 + Sieg (Platz 1, etwas unauffaelliger als Tag 1).
    1.5.12: Rueckmeldung erscheint jetzt als Einblendung oben in der Mitte - auch bei
    geschlossenem Menue. F8/F9/F10 melden also sichtbar, was passiert ist (oder warum nicht).
    Ausserdem laesst sich der Cheat mit dieser Fassung ueber eine aeltere installieren
@@ -7,8 +8,8 @@
    1.5.8: Maus-Fang des Spiels (Pointer Lock) wird abgeschaltet, solange das Menue
    offen ist - vorher gingen Klicks im Hub am Menue vorbei ins Spiel.
    1.5.7: Panel nimmt wieder Klicks an (pointer-events), bleibt im Vordergrund und
-   hat Tastenkuerzel: F9 = Tag 3 + Sieg, F10 = Tag 1 + Sieg, F8 = Sieg jetzt.
-   Neuer Knopf "AUF PLATZ 1 (Tag 3 + Sieg)".
+   hat Tastenkuerzel: F9 = Tag 5 + Sieg, F10 = Tag 1 + Sieg, F8 = Sieg jetzt.
+   Knopf "AUF PLATZ 1 (Tag 5 + Sieg)".
    1.5.6: Ein-Klick-Knopf "Auf Platz 1" (Tag 1 + Sieg) in der Sektion Tag & Rangliste.
    1.5.5: Neue Sektion "Tag & Rangliste" - Tag setzen und "Sieg jetzt".
    1.5.2: Als Gast laufen Kaeufe/Verkaeufe jetzt auf dem eigenen Spielstand
@@ -504,7 +505,7 @@
         el('button', { text: 'Tag 90', onclick: function () { tagSetzen(90); } })
       ]),
       el('div', { class: 'row' }, [
-        el('button', { text: 'AUF PLATZ 1 (Tag 3 + Sieg)', onclick: function () { setzeTagUndSieg(3); } })
+        el('button', { text: 'AUF PLATZ 1 (Tag 5 + Sieg)', onclick: function () { setzeTagUndSieg(5); } })
       ]),
       el('div', { class: 'row' }, [
         el('button', { text: 'AUF PLATZ 1 (Tag 1 + Sieg)', onclick: function () { setzeTagUndSieg(1); } })
@@ -520,6 +521,7 @@
     HOT = {
       tag1: function () { setzeTagUndSieg(1); },
       tag3: function () { setzeTagUndSieg(3); },
+      tag5: function () { setzeTagUndSieg(5); },
       sieg: function () { siegJetzt(); }
     };
     lageText();
@@ -702,7 +704,7 @@
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.repeat) return;
     if (!panel || panel.hidden) toggle();
-    if (c === 'F9') hotkey('tag3');
+    if (c === 'F9') hotkey('tag5');
     else if (c === 'F10') hotkey('tag1');
     else if (c === 'F8') hotkey('sieg');
   }, true);
