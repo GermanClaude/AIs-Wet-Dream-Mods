@@ -206,7 +206,11 @@
     '#nacheat input[type=range]{flex:1.3}#nacheat .pct{width:58px;text-align:right;font-variant-numeric:tabular-nums}' +
     '#nacheat .lv{width:62px;text-align:center;font-variant-numeric:tabular-nums}#nacheat label.tg{display:flex;gap:6px;align-items:center;margin:4px 0;cursor:pointer}' +
     '#nacheat input[type=text]{width:120px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:6px;padding:3px 6px;font:inherit}' +
-    '#nacheat .warn{background:#7f1d1d;padding:8px;border-radius:8px;margin:6px 0}#nacheat .ok{color:#86efac}';
+    '#nacheat .warn{background:#7f1d1d;padding:8px;border-radius:8px;margin:6px 0}#nacheat .ok{color:#86efac}' +
+    // Eigene Schrift erzwingen: die Spiel-Schrift kennt keine Umlaute, dadurch kamen ä ö ü ß
+    // und Zeichen wie „ “ · − in einer Ersatzschrift (sah aus wie "a mit Welle").
+    '#nacheat,#nacheat *{font-family:"Segoe UI",system-ui,-apple-system,"Trebuchet MS",sans-serif !important}' +
+    '#nacheat .diag{color:#94a3b8;font-size:12px;margin-bottom:8px;height:1.35em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}';
   var panel = null;
   var NA_MELD = '', NA_MELD_GUT = true; // letzte Meldung ueberlebt das Neuzeichnen
 
@@ -249,10 +253,9 @@
       var n = globalThis.naSteam, b = n && n.boards;
       if (!b) return ' · Steam: keine Bruecke';
       var st = typeof b.status === 'function' ? b.status() : null;
-      var teile = ['Schreiben: ' + (st && st.writes ? 'erlaubt' : 'gesperrt')];
-      if (st && st.account) teile.push('Konto: ' + st.account);
-      try { teile.push('Funktionen: ' + Object.keys(b).join(',')); } catch (e2) {}
-      return ' · Steam: ' + teile.join(' | ');
+      var teile = ['Steam schreiben: ' + (st && st.writes ? 'erlaubt' : 'gesperrt')];
+      if (st && st.account) teile.push('Konto ' + String(st.account).slice(-6));
+      return ' · ' + teile.join(', ');
     } catch (e) { return ' · Steam: Fehler'; }
   }
 
@@ -263,17 +266,15 @@
     panel.appendChild(el('h2', { text: 'No Asteroids – Cheat-Menü' }));
     panel.appendChild(el('div', { class: 'sub', text: 'Entf = auf/zu · geht auch im Koop (nur lokal) · Einstellungen bleiben gespeichert' }));
 
-    // Diagnose: was liegt an dieser Stelle wirklich oben?
-    var diag = el('div', { class: 'sub', text: '…' });
+    // Diagnose: kurz und einzeilig, damit nichts verrutscht (kein Nachladen, keine lange Liste).
+    var diag = el('div', { class: 'diag', text: '' });
     panel.appendChild(diag);
-    setTimeout(function () {
-      try {
-        var r = panel.getBoundingClientRect();
-        var z = document.elementFromPoint(r.left + 40, r.top + 40);
-        diag.textContent = 'Oben liegt: ' + (z ? z.tagName + (z.id ? '#' + z.id : '') + (z.className && typeof z.className === 'string' ? '.' + z.className.slice(0, 40) : '') : 'nichts') +
-          ' · Maus-Fang: ' + (document.pointerLockElement ? 'an' : 'aus') + steamLage();
-      } catch (e) { diag.textContent = 'Diagnose-Fehler'; }
-    }, 400);
+    try {
+      var r = panel.getBoundingClientRect();
+      var z = document.elementFromPoint(r.left + 40, r.top + 40);
+      diag.textContent = 'Oben liegt: ' + (z ? z.tagName + (z.id ? '#' + z.id : '') : 'nichts') +
+        ' · Maus-Fang: ' + (document.pointerLockElement ? 'an' : 'aus') + steamLage();
+    } catch (e) { diag.textContent = ''; }
 
     if (!g || !st) { panel.appendChild(el('div', { class: 'warn', text: 'Noch kein Spielstand geladen – starte erst ein Spiel.' })); return; }
     // 1.5.1: Sperre entfernt - im Koop wirken die Cheats nur beim eigenen Spieler.
@@ -1101,6 +1102,8 @@
     if (panel && !panel.hidden && e.code === 'Escape') { panel.hidden = true; e.stopImmediatePropagation(); }
   }, true);
   // Kontostand im offenen Menue aktuell halten
-  setInterval(function () { if (panel && !panel.hidden && !panel.contains(document.activeElement)) render(); }, 1500);
+  // Kein automatisches Neuzeichnen mehr: das Panel hat sich alle 1,5 s neu aufgebaut,
+  // dadurch sind Werte und Knöpfe unter dem Mauszeiger weggesprungen.
+
 })();
 
