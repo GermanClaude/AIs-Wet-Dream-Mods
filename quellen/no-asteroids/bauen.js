@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const menue = fs.readFileSync(path.join(__dirname, 'nacheat.js'), 'utf8');
 if (menue.includes('</script')) throw new Error('nacheat.js darf kein </script enthalten');
 
@@ -20,6 +20,8 @@ const variablen = {
   tools: 'sellTool\\(e\\)\\{let t=([\\w$]+)\\.find\\(',
   mats: 'sellAll\\(\\)\\{this\\.sellCargo\\(\\[\\.\\.\\.([\\w$]+)\\.map\\(',
   modules: 'callStrike\\(e\\)\\{let t=([\\w$]+)\\.strike,',
+  cleanCfg: 'lay\\(e,t,n,r,i,a,o\\)\\{if\\(n>\\(i\\?([\\w$]+)\\.wand\\.reach',
+  washCfg: 'let t=([\\w$]+)\\.spot\\+\\1\\.spread\\*f',
   matName: '[,;]([\\w$]+)=e=>[\\w$]+\\.get\\(e\\)\\?\\.\\(\\)\\?\\?[\\w$]+\\(`mat\\.',
 };
 const api = Object.keys(variablen).map((k) => (k === 'matName' ? 'matName:t=>{{matName}}(t)' : `${k}:()=>{{${k}}}`)).join(',');

@@ -11,7 +11,7 @@
   globalThis.__naCheatLoaded = true;
 
   var KEY = 'na-cheat-v1';
-  var S = { pct: {}, blast: {}, drohnen: {}, free: false, inf: false, infAmount: 100000000, blockAch: true };
+  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, free: false, inf: false, infAmount: 100000000, blockAch: true };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
@@ -28,7 +28,7 @@
   }
   function active() { var g = game(); return !!(g && g.state && !online(g)); }
   function anyCheatOn() {
-    if (S.free || S.inf) return true;
+    if (S.free || S.inf || S.sprayTurbo) return true;
     for (var k in S.pct) if (S.pct[k]) return true;
     for (var dn in S.drohnen) if (S.drohnen[dn] > 0) return true;
     for (var b in S.blast) if (S.blast[b] && (S.blast[b].r > 1 || S.blast[b].p > 1)) return true;
@@ -284,6 +284,21 @@
     });
     if (dRows.length) panel.appendChild(section('drohnen', 'Drohnen', dRows));
 
+    // Putzen & Waschen
+    var turbo = el('input', { type: 'checkbox' }); turbo.checked = !!S.sprayTurbo;
+    turbo.addEventListener('change', function () { S.sprayTurbo = turbo.checked; if (S.sprayTurbo) used = true; save(); tick(); });
+    var meld = el('div', { class: 'sub', text: '' });
+    function knopf(text, fn, ok) { return el('button', { text: text, onclick: function () { var f = fn(); meld.textContent = f || ok; meld.style.color = f ? '#fca5a5' : '#86efac'; } }); }
+    panel.appendChild(section('putzen', 'Putzen & Waschen (Restaurator, Sprüher)', [
+      el('div', { class: 'row' }, [
+        knopf('Ganzes Schiff sofort sauber + restauriert', schiffSauber, 'Schiff ist sauber und restauriert. Räume, Urkunden und Geld zählt das Spiel gleich selbst.'),
+        knopf('Lander sofort komplett gewaschen', landerSauber, 'Lander ist gewaschen. Die Wasch-Boni (Laderaum, Erzpreis) gibt das Spiel gleich selbst.')
+      ]),
+      meld,
+      el('label', { class: 'tg' }, [turbo, el('span', { text: 'Sprüher-Turbo: Reiniger, Restaurator und Lander-Sprühpistole mit viel größerer Reichweite und Fläche, Kartusche und Waschzeit bleiben voll' })]),
+      el('div', { class: 'sub', text: 'Die Sofort-Knöpfe gehen, sobald das Schiff einmal geladen war (z. B. nach einer Schicht im Schiff).' })
+    ]));
+
     // Freischalten
     panel.appendChild(section('frei', 'Alles freischalten', [
       el('div', { class: 'row' }, [
@@ -327,11 +342,56 @@
     }
   }
 
+  // ---- Putzen & Waschen ----
+  var TURBO = { reach: 5, radius: 15, flow: 20, paintRate: 20, wandReach: 5, spot: 10, spread: 3, rate: 20, near: 5 };
+  var basis = null;
+  function sprayTurbo(an) {
+    var A = api(), q = get(function () { return A.cleanCfg(); }), z = get(function () { return A.washCfg(); });
+    if (!q || !z) return;
+    if (!basis) basis = { reach: q.reach, radius: q.radius, flow: q.flow, paintRate: q.paintRate, wandReach: q.wand && q.wand.reach, spot: z.spot, spread: z.spread, rate: z.rate, near: z.near };
+    var f = function (k) { return an ? TURBO[k] : 1; };
+    q.reach = basis.reach * f('reach'); q.radius = basis.radius * f('radius'); q.flow = basis.flow * f('flow'); q.paintRate = basis.paintRate * f('paintRate');
+    if (q.wand) q.wand.reach = basis.wandReach * f('wandReach');
+    z.spot = basis.spot * f('spot'); z.spread = basis.spread * f('spread'); z.rate = basis.rate * f('rate'); z.near = basis.near * f('near');
+    if (an) {
+      var ob = get(function () { return game().onboard; });
+      var c = ob && ob.cleaning, w = ob && ob.wash;
+      if (c && c.holding === 'restore' && c.paint < q.seconds) c.paint = q.seconds;   // Kartusche bleibt voll
+      if (w && w.holding && w.left < z.seconds) w.left = z.seconds;                   // Waschzeit bleibt voll
+    }
+  }
+  function schiffSauber() {
+    var ob = get(function () { return game().onboard; }), c = ob && ob.cleaning, f = c && c.deck && c.deck.clean;
+    if (!f) return 'Das Schiff ist noch nicht geladen – geh einmal ins Schiff und versuch es dann nochmal.';
+    try { f.ensure && f.ensure(); } catch (e) {}
+    if (!f.data || !f.min) return 'Der Schmutz im Schiff ist noch nicht geladen – geh einmal ins Schiff und versuch es dann nochmal.';
+    f.stamp(f.min, 1e5, 0, 1e3, 1); // sauber
+    f.stamp(f.min, 1e5, 1, 1e3, 1); // restauriert
+    used = true;
+    try { c.dirt && c.dirt.measureAll && c.dirt.measureAll(); } catch (e) {}
+    c.measureT = 0;
+    try { c.persist && c.persist(); } catch (e) {}
+    return null;
+  }
+  function landerSauber() {
+    var ob = get(function () { return game().onboard; }), w = ob && ob.wash, m = w && w.mask;
+    if (!m || !m.ready || !m.parts) return 'Der Lander ist noch nicht geladen – geh einmal ins Schiff und versuch es dann nochmal.';
+    for (var i = 0; i < m.parts.length; i++) { try { m.wipe(i); } catch (e) {} }
+    used = true;
+    Promise.resolve(m.measure()).then(function () {
+      try { w.checkWhole(); } catch (e) {}
+      try { w.host.buff(m.cleanParts(), true); } catch (e) {}
+      try { w.persist && w.persist(); } catch (e) {}
+    }).catch(function () {});
+    return null;
+  }
+
   // ---- laufende Arbeit: Geld halten, Erfolge sperren ----
   var lastTick = 0;
   function tick() {
     var g = game();
-    if (!g || !g.state || online(g)) return;
+    if (!g || !g.state || online(g)) { if (basis) sprayTurbo(false); return; }
+    if (S.sprayTurbo || basis) sprayTurbo(!!S.sprayTurbo);
     if (S.inf && g.state.credits < S.infAmount) {
       g.state.credits = S.infAmount; used = true;
       var now = Date.now();
