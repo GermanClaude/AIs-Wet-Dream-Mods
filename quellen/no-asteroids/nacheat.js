@@ -11,7 +11,7 @@
   globalThis.__naCheatLoaded = true;
 
   var KEY = 'na-cheat-v1';
-  var S = { pct: {}, free: false, inf: false, infAmount: 100000000, blockAch: true };
+  var S = { pct: {}, blast: {}, free: false, inf: false, infAmount: 100000000, blockAch: true };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
@@ -30,6 +30,7 @@
   function anyCheatOn() {
     if (S.free || S.inf) return true;
     for (var k in S.pct) if (S.pct[k]) return true;
+    for (var b in S.blast) if (S.blast[b] && (S.blast[b].r > 1 || S.blast[b].p > 1)) return true;
     return false;
   }
 
@@ -39,6 +40,13 @@
     var p = S.pct[t];
     if (!p) return 1;
     return Math.max(0, 1 + p / 100);
+  };
+  // Schiffswaffen: Faktor fuer Loch-Radius (r) und Durchschlagskraft (p), pro Waffe
+  var EINS = { r: 1, p: 1 };
+  globalThis.__naBlast = function (id) {
+    var b = S.blast[id];
+    if (!b || !active()) return EINS;
+    return { r: Math.max(1, Math.min(1000, Number(b.r) || 1)), p: Math.max(1, Math.min(100, Number(b.p) || 1)) };
   };
   globalThis.__naFree = function (g) {
     if (!S.free) return false;
@@ -196,6 +204,36 @@
       ]));
       panel.appendChild(section(gr[0], gr[1], rows));
     });
+
+    // Schiffswaffen
+    var mods = get(function () { return A.modules(); }) || {};
+    var guns = Object.keys(mods).map(function (k) { return mods[k]; }).filter(function (d) { return d && (d.kind === 'gun' || d.kind === 'strike'); });
+    if (guns.length) {
+      var STUFEN = [1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000];
+      var gunRows = [
+        el('div', { class: 'sub', text: 'Gilt für die Geschütze am Schiff. Radius = wie groß das Loch wird, Kraft = wie hartes Gestein noch zerbricht. Ab etwa ×20 erwischt ein Orbitalschlag oder Kollapsar schon den ganzen Asteroiden – mehr bringt dann nichts mehr, kann aber kurz ruckeln.' }),
+        el('div', { class: 'row' }, [
+          el('button', { text: 'Alle ×20', onclick: function () { guns.forEach(function (d) { S.blast[d.id] = { r: 20, p: 20 }; }); used = true; save(); render(); } }),
+          el('button', { text: 'Alle ×1000', onclick: function () { guns.forEach(function (d) { S.blast[d.id] = { r: 1000, p: 100 }; }); used = true; save(); render(); } }),
+          el('button', { class: 'red', text: 'Alle normal', onclick: function () { S.blast = {}; save(); render(); } })
+        ])
+      ];
+      guns.forEach(function (d) {
+        var cur = S.blast[d.id] || { r: 1, p: 1 };
+        function stufe(v) { var i = 0; while (i < STUFEN.length - 1 && STUFEN[i] < v) i++; return i; }
+        var out = el('span', { class: 'pct', text: '×' + cur.r });
+        var r = el('input', { type: 'range', min: '0', max: String(STUFEN.length - 1), step: '1', value: String(stufe(cur.r)) });
+        var pw = el('input', { type: 'number', min: '1', max: '100', step: '1', value: String(cur.p), title: 'Kraft ×1 … ×100' });
+        function setB() {
+          var rv = STUFEN[Number(r.value)] || 1, pv = Math.max(1, Math.min(100, Math.round(Number(pw.value) || 1)));
+          if (rv > 1 || pv > 1) { S.blast[d.id] = { r: rv, p: pv }; used = true; } else delete S.blast[d.id];
+          out.textContent = '×' + rv; save();
+        }
+        r.addEventListener('input', setB); pw.addEventListener('change', setB);
+        gunRows.push(el('div', { class: 'row' }, [el('span', { class: 'nm', text: label(d) }), el('span', { text: 'Radius' }), r, out, el('span', { text: 'Kraft ×' }), pw]));
+      });
+      panel.appendChild(section('waffen', 'Schiffswaffen: Explosionsradius ×1 … ×1000', gunRows));
+    }
 
     // Drohnen
     var drones = get(function () { return A.drones(); }) || {};

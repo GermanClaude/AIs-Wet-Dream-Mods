@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const menue = fs.readFileSync(path.join(__dirname, 'nacheat.js'), 'utf8');
 if (menue.includes('</script')) throw new Error('nacheat.js darf kein </script enthalten');
 
@@ -19,6 +19,7 @@ const variablen = {
   drones: 'buyDrone\\(e\\)\\{let t=this\\.state;[\\w$]+\\(([\\w$]+)\\[e\\]',
   tools: 'sellTool\\(e\\)\\{let t=([\\w$]+)\\.find\\(',
   mats: 'sellAll\\(\\)\\{this\\.sellCargo\\(\\[\\.\\.\\.([\\w$]+)\\.map\\(',
+  modules: 'callStrike\\(e\\)\\{let t=([\\w$]+)\\.strike,',
   matName: '[,;]([\\w$]+)=e=>[\\w$]+\\.get\\(e\\)\\?\\.\\(\\)\\?\\?[\\w$]+\\(`mat\\.',
 };
 const api = Object.keys(variablen).map((k) => (k === 'matName' ? 'matName:t=>{{matName}}(t)' : `${k}:()=>{{${k}}}`)).join(',');
@@ -42,6 +43,7 @@ const spec = {
       ersetzungen: [
         { name: 'Spielobjekt', regex: true, pflicht: true, suche: '([\\w$]+)=class\\{ctx;phase=`boot`;state;', ersatz: `$1=class{__naHook=(globalThis.__naGame=this,globalThis.__naApi={${api}},0);ctx;phase=\`boot\`;state;` },
         { name: 'Kaufen', regex: true, pflicht: true, suche: 'spend\\(e,t=!0\\)\\{(?=let n=this\\.otherActing;)', ersatz: 'spend(e,t=!0){if(globalThis.__naFree&&globalThis.__naFree(this))return!0;' },
+        { name: 'Schiffswaffen', regex: true, pflicht: true, suche: 'shipCarveIn\\(([\\w$]+),([\\w$]+),([\\w$]+),([\\w$]+),([\\w$]+),([\\w$]+),([\\w$]+),([\\w$]+)\\)\\{', ersatz: 'shipCarveIn($1,$2,$3,$4,$5,$6,$7,$8){if(globalThis.__naBlast){let k_=globalThis.__naBlast($1&&$1.id);$5*=k_.r;$6*=k_.p}' },
         { name: 'Erzpreise', regex: true, pflicht: true, suche: 'function ([\\w$]+)\\(e,t\\)\\{return Math\\.round\\(([\\w$]+)\\[t\\]\\*([\\w$]+)\\(e,t\\)\\)\\}', ersatz: 'function $1(e,t){return Math.round($2[t]*$3(e,t)*(globalThis.__naMul?globalThis.__naMul(t):1))}' },
       ],
     },
