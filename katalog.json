@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "AIs Wet Dream",
-  "aktualisiert": "2026-11-29T12:02:42.174Z",
+  "aktualisiert": "2026-11-29T12:07:32.669Z",
   "einreichen": null,
   "spiele": [
     {
@@ -21,5 +21,43 @@
       "gogNamen": []
     }
   ],
-  "mods": []
+  "mods": [
+    {
+      "id": "can-em-all/schichtbetrieb-koop-fuer-bis-zu-4-spieler",
+      "spiel": "can-em-all",
+      "name": "Schichtbetrieb - Koop für bis zu 4 Spieler",
+      "version": "0.3.2",
+      "kategorie": "multiplayer",
+      "beschreibung": "Koop-Mod für Can 'Em All: bis zu 4 Spieler arbeiten zusammen in einer Fabrik.\n\nFunktionen:\n- Eigener Menüpunkt KOOP im Hauptmenü\n- Schicht eröffnen (Host) oder mit Raumcode beitreten\n- Gemeinsame Kasse: alle verdienen und zahlen aus demselben Konto\n- Freischaltungen (Skills) gelten für alle\n- Tag/Nacht, Kreaturen, Kampf und Tragen von Kadavern werden synchronisiert\n- Eigene Koop-Spielstände, der Offline-Stand bleibt unberührt (Schalter zum Übernehmen, mit Backup)\n- F8: Onlineshop mit gemeinsamer Kasse\n- Signierter Auto-Updater: neue Versionen kommen automatisch über die Verbindung\n\nVoraussetzung: BepInEx 6 IL2CPP (Build be.793) im Spielordner installiert. Die Mod landet in BepInEx/plugins.\n\nVerbindung: Raumcode funktioniert im selben Netzwerk, per VPN (z. B. Radmin/ZeroTier) oder mit Portfreigabe 27555 beim Host.\n\nBekannte Punkte: Menü auf Ultrawide-Bildschirmen teils abgeschnitten; Kill-Belohnung und echter Internettest mit 4 Spielern noch nicht vollständig getestet.",
+      "autor": "GermanClaude",
+      "nurEinzelspieler": false,
+      "abhaengigkeiten": [],
+      "bild": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--can-em-all--schichtbetrieb-koop-fuer-bis-zu-4-spieler--v0.3.2/vorschau-1795954051277-vorschau_schichtbetrieb.png",
+      "veroeffentlicht": "2026-11-29T12:07:32.390Z",
+      "release": {
+        "id": 462321004,
+        "tag": "mod--can-em-all--schichtbetrieb-koop-fuer-bis-zu-4-spieler--v0.3.2"
+      },
+      "dateien": [
+        {
+          "name": "Schichtbetrieb.dll",
+          "art": "datei",
+          "ziel": "@plugins",
+          "ersteEbeneUeberspringen": false,
+          "groesse": 188416,
+          "sha256": "f1c640706490f424c2717113a7ace40f5c16a045f35f3289ad9df7f0efbc4fdc",
+          "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--can-em-all--schichtbetrieb-koop-fuer-bis-zu-4-spieler--v0.3.2/Schichtbetrieb.dll"
+        },
+        {
+          "name": "Schichtbetrieb.sig",
+          "art": "datei",
+          "ziel": "@plugins",
+          "ersteEbeneUeberspringen": false,
+          "groesse": 384,
+          "sha256": "dd43ac0e298b4de9d010afa5b34a9a124d377070ca401c8c003a8bda054ac101",
+          "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--can-em-all--schichtbetrieb-koop-fuer-bis-zu-4-spieler--v0.3.2/Schichtbetrieb.sig"
+        }
+      ]
+    }
+  ]
 }
