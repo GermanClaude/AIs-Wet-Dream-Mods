@@ -73,3 +73,12 @@ dahinter bjustincobb Tag 6.
 - Pruefung: `node --check` auf die gepatchte build/web/assets/index-*.js = OK (vorher Fehler).
 - Installiert (548.992.765 Bytes), Sicherung `app.asar.bak-cheat1518-kaputt`, Katalog 1.5.19
   (60.845 Bytes, sha256 d7bc6272…, Commit e933dac), Zustand 1.5.19, Spiel startet wieder.
+
+## 1.5.20 – Tag 10 + Sieg auf Wunsch ("in 10 Tagen geschafft")
+- Neuer Knopf "AUF PLATZ 1 (Tag 10 + Sieg)", Taste F9 setzt jetzt Tag 10 (vorher 5).
+- Patcher raeumt die 1.5.19-Fassung des Werkzeug-Hakens weg (Anhang `??X` steht jetzt VOR dem
+  Semikolon im Block) - Muster: `...\.id===e\)((?:\?\?[\w$.]+(?:\[[^\]]*\])?)?);return...`.
+- Installiert (556.140.200 Bytes), `node --check` OK, Katalog 1.5.20 (61.190 Bytes,
+  sha256 fd937e89…, Commit 7ebf66b), Zustand 1.5.20, gepusht.
+- Live-Ergebnis im Spiel (Karte Jahr 2, F9 gedrueckt): Toast "Rangliste: Abschlusstag (Jahr 1)
+  eingetragen ... Platz 1: Chuck (German) Legend Tag 10, ich: Platz 1 mit Tag 10".
