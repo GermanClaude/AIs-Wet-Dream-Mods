@@ -1,4 +1,6 @@
 /* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
+   1.5.17: Neue Sektion "Laderaum": unbegrenzter Rucksack (Laderaum im Lander) und
+   unbegrenzter Schiffsladeraum - Groesse einstellbar, gilt fuer jeden neuen Run.
    1.5.14: F9 setzt Tag 5 + Sieg (Platz 1, deutlich unauffaelliger).
    1.5.13: F9 setzt Tag 5 + Sieg (Platz 1, etwas unauffaelliger als Tag 1).
    1.5.12: Rueckmeldung erscheint jetzt als Einblendung oben in der Mitte - auch bei
@@ -28,7 +30,7 @@
   globalThis.__naCheatLoaded = true;
 
   var KEY = 'na-cheat-v1';
-  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, luft: false, free: false, inf: false, infAmount: 100000000, blockAch: true, lokal: true, walletAll: false };
+  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, luft: false, laderaum: false, laderaumGroesse: 1000000, free: false, inf: false, infAmount: 100000000, blockAch: true, lokal: true, walletAll: false };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
@@ -82,7 +84,7 @@
     });
   }
   function anyCheatOn() {
-    if (S.free || S.inf || S.sprayTurbo || S.luft) return true;
+    if (S.free || S.inf || S.sprayTurbo || S.luft || S.laderaum) return true;
     for (var k in S.pct) if (S.pct[k]) return true;
     for (var dn in S.drohnen) if (S.drohnen[dn] > 0) return true;
     for (var b in S.blast) if (S.blast[b] && (S.blast[b].r > 1 || S.blast[b].p > 1)) return true;
@@ -281,6 +283,23 @@
     luft.addEventListener('change', function () { S.luft = luft.checked; if (S.luft) used = true; save(); });
     panel.appendChild(section('leben', 'Überleben', [
       el('label', { class: 'tg' }, [luft, el('span', { text: 'Unendlich Sauerstoff (Luft bleibt immer voll, kein Blackout)' })])
+    ]));
+
+    // Laderaum
+    var lad = el('input', { type: 'checkbox' }); lad.checked = !!S.laderaum;
+    lad.addEventListener('change', function () { S.laderaum = lad.checked; if (S.laderaum) used = true; save(); laderaumHalten(); render(); });
+    var ladGr = el('input', { type: 'number', min: '100', max: '1000000000', step: '1000', value: String(S.laderaumGroesse || LADER_STD) });
+    ladGr.addEventListener('change', function () {
+      var v = Math.max(100, Math.min(1000000000, Math.round(Number(ladGr.value) || LADER_STD)));
+      ladGr.value = String(v); S.laderaumGroesse = v; save(); laderaumHalten(); render();
+    });
+    var r0 = get(function () { return game().run; });
+    panel.appendChild(section('laderaum', 'Laderaum (Rucksack & Schiff)', [
+      el('label', { class: 'tg' }, [lad, el('span', { text: 'Unbegrenzter Laderaum – nie wieder „voll“, beliebig viel Erz mitnehmen' })]),
+      el('div', { class: 'row' }, [el('span', { class: 'nm', text: 'Größe je Behälter (m³)' }), ladGr]),
+      el('div', { class: 'sub', text: r0
+        ? 'Gilt sofort: Lander ' + fmt(r0.cargoCap) + ' m³ · Schiff ' + fmt(r0.holdCap) + ' m³. Steht auch im HUD als „x / Groesse“ – voll wird es praktisch nie.'
+        : 'Gilt ab dem nächsten Run (also sobald du auf dem Asteroiden bist). Der Schiffsladeraum bleibt aus, wenn du ihn im Spiel noch nicht freigeschaltet hast.' })
     ]));
 
     // Metallpreise
@@ -663,7 +682,27 @@
     if (typeof r.airMax === 'number' && r.air < r.airMax) r.air = r.airMax;
     used = true;
   }
-  (function schleife() { try { luftHalten(); } catch (e) {} requestAnimationFrame(schleife); })();
+  // ---- Laderaum: Rucksack (cargoCap) und Schiffsladeraum (holdCap) gross halten ----
+  // Das Spiel legt bei jedem Run ein neues Run-Objekt an, darum jeden Frame nachziehen.
+  // Beim Abschalten werden die alten Werte des Runs wiederhergestellt.
+  var LADER_STD = 1000000;
+  var ladRun = null, ladAlt = null;
+  function laderaumHalten() {
+    var g = game(), r = g && g.run;
+    var an = !!(S.laderaum && r && active());
+    if (ladRun && (ladRun !== r || !an)) {
+      try { if (ladAlt) { ladRun.cargoCap = ladAlt.cargoCap; ladRun.holdCap = ladAlt.holdCap; } } catch (e) {}
+      ladRun = null; ladAlt = null;
+    }
+    if (!an) return;
+    if (ladRun !== r) { ladRun = r; ladAlt = { cargoCap: r.cargoCap, holdCap: r.holdCap }; }
+    var ziel = Math.max(100, Math.min(1000000000, Math.floor(Number(S.laderaumGroesse) || LADER_STD)));
+    if (typeof r.cargoCap === 'number' && r.cargoCap < ziel) r.cargoCap = ziel;
+    // Schiffsladeraum nur vergroessern, wenn er im Spiel freigeschaltet ist (holdCap > 0)
+    if (typeof r.holdCap === 'number' && r.holdCap > 0 && r.holdCap < ziel) r.holdCap = ziel;
+    used = true;
+  }
+  (function schleife() { try { luftHalten(); laderaumHalten(); } catch (e) {} requestAnimationFrame(schleife); })();
 
   // ---- laufende Arbeit: Geld halten, Erfolge sperren ----
   var lastTick = 0;
