@@ -807,15 +807,25 @@
     var turbo = el('input', { type: 'checkbox' }); turbo.checked = !!S.sprayTurbo;
     turbo.addEventListener('change', function () { S.sprayTurbo = turbo.checked; if (S.sprayTurbo) used = true; save(); tick(); });
     var meld = el('div', { class: 'sub', text: '' });
-    function knopf(text, fn, ok) { return el('button', { text: text, onclick: function () { var f = fn(); meld.textContent = f || ok; meld.style.color = f ? '#fca5a5' : '#86efac'; } }); }
+    function sag(txt, gut) { meld.style.color = gut ? '#86efac' : '#fca5a5'; meld.textContent = txt; }
+    function putzKnopf(text, was) {
+      return el('button', { text: text, onclick: function () {
+        sag('Einen Moment …', true);
+        putzLauf(was, 0, function (txt, gut) { sag(txt, gut); });
+      } });
+    }
     panel.appendChild(section('putzen', 'Putzen & Waschen (Restaurator, Sprüher)', [
       el('div', { class: 'row' }, [
-        knopf('Ganzes Schiff sofort sauber + restauriert', schiffSauber, 'Schiff ist sauber und restauriert. Räume, Urkunden und Geld zählt das Spiel gleich selbst.'),
-        knopf('Lander sofort komplett gewaschen', landerSauber, 'Lander ist gewaschen. Die Wasch-Boni (Laderaum, Erzpreis) gibt das Spiel gleich selbst.')
+        putzKnopf('ALLES PUTZEN (Schiff + Lander)', 'alles'),
+        putzKnopf('Ganzes Schiff sauber + restauriert', 'schiff'),
+        putzKnopf('Lander komplett waschen', 'lander')
       ]),
       meld,
+      el('div', { class: 'row' }, [
+        el('button', { text: 'Lage prüfen', onclick: function () { sag(putzLage(), true); } })
+      ]),
       el('label', { class: 'tg' }, [turbo, el('span', { text: 'Sprüher-Turbo: Reiniger, Restaurator und Lander-Sprühpistole mit viel größerer Reichweite und Fläche, Kartusche und Waschzeit bleiben voll' })]),
-      el('div', { class: 'sub', text: 'Die Sofort-Knöpfe gehen, sobald das Schiff einmal geladen war (z. B. nach einer Schicht im Schiff).' })
+      el('div', { class: 'sub', text: 'Die Knöpfe laden das Schiff bei Bedarf selbst nach (kann ein paar Sekunden dauern). Als Host verteilt das Spiel den neuen Zustand über persist() an die Crew – die anderen sehen das Schiff dann ebenfalls sauber. Als Gast wirkt es nur bei dir. Räume, Urkunden, Wasch-Boni und Geld rechnet das Spiel selbst nach.' })
     ]));
 
     // Freischalten
@@ -1157,30 +1167,92 @@
       if (w && w.holding && w.left < z.seconds) w.left = z.seconds;                   // Waschzeit bleibt voll
     }
   }
-  function schiffSauber() {
-    var ob = get(function () { return game().onboard; }), c = ob && ob.cleaning, f = c && c.deck && c.deck.clean;
-    if (!f) return 'Das Schiff ist noch nicht geladen – geh einmal ins Schiff und versuch es dann nochmal.';
-    try { f.ensure && f.ensure(); } catch (e) {}
-    if (!f.data || !f.min) return 'Der Schmutz im Schiff ist noch nicht geladen – geh einmal ins Schiff und versuch es dann nochmal.';
-    f.stamp(f.min, 1e5, 0, 1e3, 1); // sauber
-    f.stamp(f.min, 1e5, 1, 1e3, 1); // restauriert
-    used = true;
-    try { c.dirt && c.dirt.measureAll && c.dirt.measureAll(); } catch (e) {}
-    c.measureT = 0;
-    try { c.persist && c.persist(); } catch (e) {}
-    return null;
+  // ---- Putzen & Waschen: Schiff und Lander in einem Rutsch -------------------
+  // Schiff: die Reinigungs-Maske (deck.clean) hat 4 Kanaele - 0 = gewaschen,
+  // 1 = restauriert (Farbe), 2 = Schaum, 3 = nass. "stamp(at, radius, kanal, menge)"
+  // setzt einen Kreis; mit f.min als Mittelpunkt und riesigem Radius ist das das
+  // ganze Schiff. Danach muss der Schmutz neu gemessen werden (dirt.measureAll) und
+  // persist() speichert + verteilt im Koop an die Crew (host.store + tellCells).
+  // Lander: Maske je Bauteil wischen (mask.wipe(i)), dann measure() -> checkWhole()
+  // (gibt die Wasch-Boni) -> persist().
+  function putzZiel() {
+    var g = game(), ob = get(function () { return g.onboard; });
+    var c = ob && ob.cleaning;
+    var deck = (c && c.deck) || get(function () { return ob.deck; });
+    var f = (deck && deck.clean) || null;
+    var w = ob && ob.wash;
+    var m = (w && w.mask) || null;
+    return { g: g, ob: ob, c: c, deck: deck, f: f, w: w, m: m };
   }
-  function landerSauber() {
-    var ob = get(function () { return game().onboard; }), w = ob && ob.wash, m = w && w.mask;
-    if (!m || !m.ready || !m.parts) return 'Der Lander ist noch nicht geladen – geh einmal ins Schiff und versuch es dann nochmal.';
-    for (var i = 0; i < m.parts.length; i++) { try { m.wipe(i); } catch (e) {} }
+  function putzLage() {
+    var z = putzZiel();
+    if (!z.ob) return 'Schiff noch nicht geladen – geh einmal ins Schiff (Hub → Schiff).';
+    var s1 = z.f ? (z.f.data && z.f.min ? 'geladen' : 'noch nicht eingelesen') : 'nicht gefunden';
+    var s2 = z.m ? (z.m.ready && z.m.parts ? 'bereit (' + z.m.parts.length + ' Teile)' : 'wird noch geladen') : 'nicht gefunden';
+    var wer = istGast() ? 'Gast (wirkt nur bei dir)' : 'Host (wirkt für die ganze Crew)';
+    return 'Schiff-Deck: ' + s1 + ' · Lander: ' + s2 + ' · ' + wer;
+  }
+  function putzSchiff() {
+    var z = putzZiel();
+    if (!z.f) return { laden: true, text: 'Schiff noch nicht geladen – ich versuche es zu laden.' };
+    try { z.f.ensure && z.f.ensure(); } catch (e) {}
+    if (!z.f.data || !z.f.min) return { laden: true, text: 'Der Schmutz im Schiff wird noch eingelesen …' };
+    z.f.stamp(z.f.min, 1e5, 0, 1e3, 1);   // Kanal 0: gewaschen
+    z.f.stamp(z.f.min, 1e5, 1, 1e3, 1);   // Kanal 1: restauriert
+    try { z.f.dirty = true; } catch (e) {}
     used = true;
-    Promise.resolve(m.measure()).then(function () {
-      try { w.checkWhole(); } catch (e) {}
-      try { w.host.buff(m.cleanParts(), true); } catch (e) {}
-      try { w.persist && w.persist(); } catch (e) {}
-    }).catch(function () {});
-    return null;
+    try { if (z.c && z.c.dirt && z.c.dirt.measureAll) z.c.dirt.measureAll(); } catch (e) {}
+    try { if (z.c) z.c.measureT = 0; } catch (e) {}
+    return { text: 'Schiff ist sauber und restauriert.', ok: true };
+  }
+  function putzLander() {
+    var z = putzZiel(), m = z.m, w = z.w;
+    if (!m || !m.parts) return { laden: true, text: 'Der Lander wird noch geladen …' };
+    var n = 0;
+    for (var i = 0; i < m.parts.length; i++) { try { m.wipe(i); n++; } catch (e) {} }
+    if (!n) return { text: 'Lander ließ sich nicht wischen (noch nicht bereit).', ok: false };
+    used = true;
+    return new Promise(function (fertig) {
+      Promise.resolve(typeof m.measure === 'function' ? m.measure() : null).then(function () {
+        try { w.checkWhole(); } catch (e) {}          // merkt "ganz gewaschen" und gibt die Boni
+        try { w.host.buff(m.cleanParts(), true); } catch (e) {}
+        try { w.persist && w.persist(); } catch (e) {} // speichern + im Koop an die Crew
+        fertig({ text: 'Lander ist gewaschen (' + n + ' Teile).', ok: true });
+      }).catch(function () { fertig({ text: 'Lander: Messen ging nicht.', ok: false }); });
+    });
+  }
+  // Fuehrt Schiff und/oder Lander aus, laedt bei Bedarf nach und meldet das Ergebnis.
+  function putzLauf(was, tiefe, fertig) {
+    tiefe = tiefe || 0;
+    var z = putzZiel(), teile = [], laden = false;
+    function weiter() {
+      if (was !== 'lander' && !laden) {
+        var r = putzSchiff();
+        if (r && r.then) { /* nicht erwartet */ }
+        else if (r && r.laden) laden = true; else if (r) teile.push(r.text);
+      }
+      if (was === 'lander' || was === 'alles') {
+        var l = putzLander();
+        if (l && l.then) {
+          l.then(function (res) { teile.push(res.text); abschluss(); }).catch(function () { abschluss(); });
+          return;
+        }
+        teile.push(l.text);
+      }
+      abschluss();
+    }
+    function abschluss() {
+      // Deck-Zustand speichern und im Koop an die Crew verteilen
+      try { if (z.c && z.c.persist && was !== 'lander') z.c.persist(); } catch (e) {}
+      if (laden && tiefe < 3) {
+        try { if (z.c && z.c.read) z.c.read(); } catch (e) {}
+        setTimeout(function () { putzLauf(was, tiefe + 1, fertig); }, 1200);
+        fertig('Schiff wird geladen … einen Moment.', true);
+        return;
+      }
+      fertig(teile.join(' '), !!(teile.length && teile.join(' ').indexOf('ging nicht') < 0));
+    }
+    weiter();
   }
 
   // ---- Unendlich Sauerstoff: Luft voll halten + eingebauter Schalter „kein Blackout“ ----
