@@ -1701,6 +1701,12 @@
     if (!b || typeof b.status !== 'function') return Promise.resolve(null);
     try { return Promise.resolve(b.status()); } catch (e) { return Promise.resolve(null); }
   }
+  function rollenName(role) {
+    if (role === 'host') return 'Host';
+    if (role === 'guest') return 'Gast';
+    if (!role || role === 'offline') return 'nicht in einer Sitzung';
+    return String(role);
+  }
   function koopLeute(st) {
     var out = [];
     if (!st) return out;
@@ -1720,7 +1726,7 @@
     koopStatus().then(function (st) {
       if (!st) { fertig('Koop-Status nicht lesbar – bist du in einer Sitzung?', false); return; }
       if (st.role !== 'host') {
-        fertig('Nur der Host kann rauswerfen - du bist ' + (st.role === 'client' ? 'Gast' : (st.role || 'nicht in einer Sitzung')) + '.', false);
+        fertig('Nur der Host kann rauswerfen - du bist ' + (rollenName(st.role)) + '.', false);
         return;
       }
       var leute = koopLeute(st);
@@ -1753,7 +1759,7 @@
     koopStatus().then(function (st) {
       if (!st) { fertig('Koop nicht aktiv (keine Sitzung).', false); return; }
       var leute = koopLeute(st);
-      if (st.role !== 'host') { fertig('Du bist ' + (st.role === 'client' ? 'Gast' : (st.role || '?')) + ' – rauswerfen kann nur der Host.', false); return; }
+      if (st.role !== 'host') { fertig('Du bist ' + rollenName(st.role) + ' – rauswerfen kann nur der Host.', false); return; }
       fertig(leute.length ? 'In der Lobby: ' + leute.map(function (p) { return p.name || 'Gast'; }).join(', ') : 'Lobby leer – außer dir ist niemand da.', true);
     }).catch(function () { fertig('Lage nicht lesbar.', false); });
   }
