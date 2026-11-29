@@ -1,5 +1,24 @@
 # No Asteroids – Cheat-Mod (Stand)
 
+## 1.5.33 – Rang-Wächter (Platz 1 automatisch zurückholen)
+- Wunsch: „Bei jedem Spielstart prüfen, ob ich noch Platz 1 bin; wenn der Erste 7 Tage hat,
+  stell 6 ein.“
+- Umsetzung in `nacheat.js`: die Ranglisten-Funktionen (`steamBoards`, `boardKennung`,
+  `ranglisteSchreiben`, `rangNachweis`) stehen jetzt auf **Modulebene** (vorher im Menü-Aufbau) –
+  dadurch läuft der Wächter auch ohne offenes Menü, direkt nach dem Spielstart.
+- `wacheJetzt()` liest `naSteam.boards.top('days','world')` und (ab Jahr 2) zusätzlich
+  `days_ng<jahr-1>`. Es nimmt den **besten Wert der anderen** und trägt `bester - 1` ein
+  (min. Tag 1, max. Tag 90) – über `ranglisteSchreiben()`, also inkl. Jahres-/Crew-Board und
+  `flush()` an Steam.
+- Läuft aus `tick()` (alle 250 ms geprüft): erster Lauf ~10 s nach Spielstart, danach alle
+  120 s (`S.wacheSek`). Abschaltbar über `S.wache` (Standard **an**).
+- Menü → Reiter **Rangliste**: Haken „Rang-Wächter …“, Knopf „Jetzt prüfen“ und Statuszeile
+  `#na-wache-stand` (z. B. „Jahr 1: bjustincobb Tag 6 · trage Tag 5 ein …“).
+- Build: `py bauen.py NoAsteroids-Cheat.asarpatch.json 1.5.33` → 119.190 Bytes,
+  sha256 `5d1b10cc…be62f`; `py na_jscheck.py` = OK; asar eingespielt → 656.583.792 Bytes,
+  Gegenprobe „Version 1.5.33, Marker 1, Haken 1x, naBlast 2x“, Cheat-Block 110.724 Zeichen,
+  **0** Zeichen >127 (ASCII-Schutz aus 1.5.32 greift).
+
 ## 1.5.18 – Werkzeug-Reichweite, Radius, Wucht + Hacker-Modus
 - Werkzeug-Definitionen im Spiel: `reach` (Reichweite), `radius` (Lochgröße), `power` (Wucht).
   Werte u. a. pickaxe 4.5 / laser 14 / plasma 18 / slicer 40 / lance 60 / swarm 120.

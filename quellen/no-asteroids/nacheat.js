@@ -1,4 +1,8 @@
 /* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
+   1.5.33: Rang-Waechter - prueft bei jedem Spielstart (und dann alle 2 Minuten) die
+   Steam-Rangliste "Abschlusstag" und holt Platz 1 automatisch zurueck: ist der Beste
+   der anderen auf Tag N, wird Tag N-1 eingetragen (mindestens Tag 1). Schalter und
+   Stand stehen im Reiter "Rangliste".
    1.5.32: Schrift repariert - das Spiel liest index.html als Windows-1252 (das
    <meta charset="utf-8"> steht erst nach diesem Skript). bauen.py schreibt den
    Cheat jetzt als reines ASCII (\u00fc statt ü), dadurch stimmen die Umlaute.
@@ -40,7 +44,7 @@
   globalThis.__naCheatLoaded = true;
 
   var KEY = 'na-cheat-v1';
-  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, luft: false, laderaum: false, laderaumGroesse: 1000000, reichweite: false, reichFaktor: 100, radiusFaktor: 4, wuchtFaktor: 5, free: false, inf: false, infAmount: 100000000, blockAch: true, lokal: true, walletAll: false };
+  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, luft: false, laderaum: false, laderaumGroesse: 1000000, reichweite: false, reichFaktor: 100, radiusFaktor: 4, wuchtFaktor: 5, free: false, inf: false, infAmount: 100000000, blockAch: true, lokal: true, walletAll: false, wache: true, wacheSek: 120 };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
@@ -357,6 +361,158 @@
       if (st && st.account) teile.push('Konto ' + String(st.account).slice(-6));
       return ' · ' + teile.join(', ');
     } catch (e) { return ' · Steam: Fehler'; }
+  }
+
+  // ---- Steam-Rangliste direkt schreiben (Bruecke naSteam im Spiel) ----
+  // Bisher lief der Eintrag nur ueber testWin() -> finish(). Das schreibt aber nur, wenn
+  // ending===0 ist, nicht "post", nicht "relaxed" und Steam Schreibrecht meldet. Darum
+  // schreiben wir den Wert direkt und nutzen testWin() nur noch fuer den Abspann.
+  function steamBoards() {
+    try {
+      var w = (typeof globalThis !== 'undefined' ? globalThis : window);
+      var n = w.naSteam;
+      return n && n.boards && typeof n.boards.post === 'function' ? n.boards : null;
+    } catch (e) { return null; }
+  }
+  function boardKennung(basis) {
+    var s = game() && game().state, jahr = (s && s.year) || 1;
+    return jahr > 1 ? basis + '_ng' + (jahr - 1) : basis;
+  }
+  function ranglisteSchreiben(ziel) {
+    return new Promise(function (fertig) {
+      var b = steamBoards();
+      if (!b) { fertig({ ok: false, text: 'kein Zugriff auf die Steam-Rangliste (Bruecke fehlt)' }); return; }
+      var st = null;
+      try { st = typeof b.status === 'function' ? b.status() : null; } catch (e) {}
+      if (!st) { fertig({ ok: false, text: 'Steam-Rangliste nicht verfuegbar (nicht angemeldet?)' }); return; }
+      if (!st.writes) { fertig({ ok: false, text: 'Steam nimmt in dieser Sitzung keine Eintraege an (kein Schreibrecht)' }); return; }
+      var s = game() && game().state, teile = [], gut = true;
+      var jahr = (s && s.year) || 1;
+      var liste = [{ id: 'days', wert: ziel, name: 'Abschlusstag (Jahr 1)' }];
+      if (jahr > 1) liste.push({ id: boardKennung('days'), wert: ziel, name: 'Abschlusstag (Jahr ' + jahr + ')' });
+      var crew = (s && s.crewMax) || 1;
+      var crewBasis = crew >= 5 ? 'crew8' : crew >= 2 ? 'crew4' : null;
+      if (crewBasis) {
+        liste.push({ id: crewBasis, wert: ziel, name: 'Crew ' + (crew >= 5 ? '5-8' : '2-4') });
+        if (jahr > 1) liste.push({ id: boardKennung(crewBasis), wert: ziel, name: 'Crew ' + (crew >= 5 ? '5-8' : '2-4') + ' (Jahr ' + jahr + ')' });
+      }
+      var zeit = s && s.play && Number(s.play.total);
+      if (isFinite(zeit) && zeit >= 1800) liste.push({ id: boardKennung('time'), wert: Math.round(zeit), name: 'Spielzeit' });
+      Promise.all(liste.map(function (a) {
+        return Promise.resolve(b.post(a.id, a.wert)).then(function (ok) {
+          teile.push(a.name + ' ' + (ok ? 'eingetragen' : 'abgelehnt'));
+          if (!ok) gut = false;
+        }).catch(function (e) {
+          teile.push(a.name + ' Fehler: ' + (e && e.message ? e.message : e));
+          gut = false;
+        });
+      })).then(function () {
+        // Wichtig: ohne flush bleibt der Wert nur in der lokalen Warteschlange des Spiels
+        // und ist nach einem Neustart weg. Darum nach dem Schreiben sofort an Steam senden.
+        try { if (typeof b.flush === 'function') b.flush(); } catch (e) {}
+        fertig({ ok: gut, text: teile.join(', '), board: b, kennung: 'days' });
+      });
+    });
+  }
+  function rangNachweis(info) {
+    var b = info.board, id = info.kennung;
+    if (!b || typeof b.top !== 'function' || !id) return Promise.resolve('');
+    return Promise.resolve(b.top(id, 'world')).then(function (t) {
+      if (!t) return ' (Gegenprobe nicht moeglich)';
+      var oben = t.rows && t.rows.length ? t.rows[0] : null, meins = t.mine || (t.rows || []).filter(function (r) { return r.me; })[0] || null;
+      var txt = [];
+      if (oben) txt.push('Platz 1: ' + (oben.name || '?') + ' Tag ' + oben.score);
+      if (meins) txt.push('ich: Platz ' + meins.rank + ' mit Tag ' + meins.score);
+      else if (t.rows) txt.push('ich noch nicht in den Top-Zeilen');
+      return ' | Rangliste: ' + txt.join(', ');
+    }).catch(function () { return ' (Gegenprobe nicht moeglich)'; });
+  }
+
+  // ---- Rang-Waechter: bei jedem Spielstart pruefen, ob Platz 1 noch haelt -----
+  // Andere Spieler koennen jederzeit einen besseren Tag posten (Steam behaelt immer den
+  // besten Wert, KEEP_BEST). Der Waechter liest die Weltrangliste, nimmt den besten Wert
+  // der ANDEREN und traegt einen Tag weniger ein - mindestens Tag 1. Er laeuft ohne
+  // offenes Menue: etwa 10 s nach dem Spielstart und danach alle 2 Minuten.
+  var wacheStand = 'Wächter: noch nicht geprüft.';
+  var wacheLaeuft = false, wacheNaechste = 0;
+  function wacheAn() { return S.wache !== false; }
+  function wacheSekunden() { var n = Math.round(Number(S.wacheSek)); return (isFinite(n) && n >= 30) ? n : 120; }
+  function wacheText(t) {
+    wacheStand = t;
+    try { var e2 = document.getElementById('na-wache-stand'); if (e2) e2.textContent = t; } catch (e) {}
+  }
+  function wacheJetzt(leise) {
+    if (wacheLaeuft) return;
+    var b = steamBoards();
+    if (!b || typeof b.top !== 'function') {
+      if (!leise) toast('Rang-Wächter: Steam-Rangliste nicht erreichbar (nicht angemeldet?).', false);
+      return;
+    }
+    var g = game();
+    if (!g || !g.state) {
+      if (!leise) toast('Rang-Wächter: erst eine Partie starten.', false);
+      return;
+    }
+    wacheLaeuft = true;
+    if (!leise) wacheText('Wächter: prüfe die Rangliste …');
+    // Jahr-1-Liste und (ab Jahr 2) die Jahres-Liste prüfen
+    var ids = ['days'], jahrId = boardKennung('days');
+    if (jahrId !== 'days') ids.push(jahrId);
+    var fragen = ids.map(function (id) {
+      return Promise.resolve(b.top(id, 'world')).then(function (t) { return { id: id, t: t }; }).catch(function () { return { id: id, t: null }; });
+    });
+    Promise.all(fragen).then(function (alle) {
+      wacheLaeuft = false;
+      var besteAndere = null, meinSchlecht = null, fehltMir = false, teile = [];
+      alle.forEach(function (a) {
+        var t = a.t;
+        if (!t || !t.rows || !t.rows.length) return;
+        var oben = t.rows[0];
+        teile.push((a.id === 'days' ? 'Jahr 1' : a.id) + ': ' + (oben.me ? 'du' : (oben.name || 'jemand')) + ' Tag ' + oben.score);
+        var ich = t.mine || null;
+        if (!ich) for (var i = 0; i < t.rows.length; i++) { if (t.rows[i].me) { ich = t.rows[i]; break; } }
+        if (!ich) fehltMir = true;
+        else {
+          var sc = Number(ich.score);
+          if (isFinite(sc) && (meinSchlecht === null || sc > meinSchlecht)) meinSchlecht = sc;
+        }
+        t.rows.forEach(function (r) {
+          if (r.me) return;
+          var s2 = Number(r.score);
+          if (!isFinite(s2)) return;
+          if (besteAndere === null || s2 < besteAndere) besteAndere = s2;
+        });
+      });
+      var kopf = 'Wächter: ' + (teile.length ? teile.join(' · ') : 'Rangliste leer');
+      if (besteAndere === null) { wacheText(kopf + ' · niemand sonst in der Liste.'); return; }
+      var ziel = Math.max(1, Math.min(90, besteAndere - 1));
+      var ichWert = fehltMir ? null : meinSchlecht;
+      if (ichWert !== null && ichWert <= ziel) {
+        wacheText(kopf + ' · Platz 1 steht (Ziel wäre Tag ' + ziel + ').');
+        return;
+      }
+      wacheText(kopf + ' · trage Tag ' + ziel + ' ein …');
+      ranglisteSchreiben(ziel).then(function (r) {
+        if (!r.ok) {
+          wacheText(kopf + ' · Eintrag NICHT geschrieben: ' + r.text);
+          if (!leise) toast('Rang-Wächter: ' + r.text, false);
+          return;
+        }
+        rangNachweis(r).then(function (n) {
+          wacheText('Wächter: Tag ' + ziel + ' eingetragen · ' + r.text + n);
+          toast('Rang-Wächter: Platz 1 gesichert (Tag ' + ziel + ').', true);
+        });
+      }).catch(function () { wacheText(kopf + ' · Schreiben ging nicht.'); });
+    }).catch(function () { wacheLaeuft = false; wacheText('Wächter: Abfrage ging nicht.'); });
+  }
+  function wacheTick() {
+    if (!wacheAn() || wacheLaeuft) return;
+    if (!active() || !steamBoards()) return;
+    var jetzt = Date.now();
+    if (!wacheNaechste) { wacheNaechste = jetzt + 10000; return; }   // erst 10 s nach dem Start
+    if (jetzt < wacheNaechste) return;
+    wacheNaechste = jetzt + wacheSekunden() * 1000;
+    wacheJetzt(true);
   }
 
   // ---- Seil (Tether) zum Lander --------------------------------------------
@@ -1094,70 +1250,8 @@
       meldung(n > 90 ? 'Tag ' + n + ' gesetzt. Achtung: ab Tag 90 endet die Partie beim nächsten Andocken.' : 'Tag ' + n + ' gesetzt.', n <= 90);
       lageText();
     }
-    // ---- Steam-Rangliste direkt schreiben (Bruecke naSteam im Spiel) ----
-    // Bisher lief der Eintrag nur ueber testWin() -> finish(). Das schreibt aber nur, wenn
-    // ending===0 ist, nicht "post", nicht "relaxed" und Steam Schreibrecht meldet. Darum
-    // schreiben wir den Wert direkt und nutzen testWin() nur noch fuer den Abspann.
-    function steamBoards() {
-      try {
-        var w = (typeof globalThis !== 'undefined' ? globalThis : window);
-        var n = w.naSteam;
-        return n && n.boards && typeof n.boards.post === 'function' ? n.boards : null;
-      } catch (e) { return null; }
-    }
-    function boardKennung(basis) {
-      var s = game() && game().state, jahr = (s && s.year) || 1;
-      return jahr > 1 ? basis + '_ng' + (jahr - 1) : basis;
-    }
-    function ranglisteSchreiben(ziel) {
-      return new Promise(function (fertig) {
-        var b = steamBoards();
-        if (!b) { fertig({ ok: false, text: 'kein Zugriff auf die Steam-Rangliste (Bruecke fehlt)' }); return; }
-        var st = null;
-        try { st = typeof b.status === 'function' ? b.status() : null; } catch (e) {}
-        if (!st) { fertig({ ok: false, text: 'Steam-Rangliste nicht verfuegbar (nicht angemeldet?)' }); return; }
-        if (!st.writes) { fertig({ ok: false, text: 'Steam nimmt in dieser Sitzung keine Eintraege an (kein Schreibrecht)' }); return; }
-        var s = game() && game().state, teile = [], gut = true;
-        var jahr = (s && s.year) || 1;
-        var liste = [{ id: 'days', wert: ziel, name: 'Abschlusstag (Jahr 1)' }];
-        if (jahr > 1) liste.push({ id: boardKennung('days'), wert: ziel, name: 'Abschlusstag (Jahr ' + jahr + ')' });
-        var crew = (s && s.crewMax) || 1;
-        var crewBasis = crew >= 5 ? 'crew8' : crew >= 2 ? 'crew4' : null;
-        if (crewBasis) {
-          liste.push({ id: crewBasis, wert: ziel, name: 'Crew ' + (crew >= 5 ? '5-8' : '2-4') });
-          if (jahr > 1) liste.push({ id: boardKennung(crewBasis), wert: ziel, name: 'Crew ' + (crew >= 5 ? '5-8' : '2-4') + ' (Jahr ' + jahr + ')' });
-        }
-        var zeit = s && s.play && Number(s.play.total);
-        if (isFinite(zeit) && zeit >= 1800) liste.push({ id: boardKennung('time'), wert: Math.round(zeit), name: 'Spielzeit' });
-        Promise.all(liste.map(function (a) {
-          return Promise.resolve(b.post(a.id, a.wert)).then(function (ok) {
-            teile.push(a.name + ' ' + (ok ? 'eingetragen' : 'abgelehnt'));
-            if (!ok) gut = false;
-          }).catch(function (e) {
-            teile.push(a.name + ' Fehler: ' + (e && e.message ? e.message : e));
-            gut = false;
-          });
-        })).then(function () {
-          // Wichtig: ohne flush bleibt der Wert nur in der lokalen Warteschlange des Spiels
-          // und ist nach einem Neustart weg. Darum nach dem Schreiben sofort an Steam senden.
-          try { if (typeof b.flush === 'function') b.flush(); } catch (e) {}
-          fertig({ ok: gut, text: teile.join(', '), board: b, kennung: 'days' });
-        });
-      });
-    }
-    function rangNachweis(info) {
-      var b = info.board, id = info.kennung;
-      if (!b || typeof b.top !== 'function' || !id) return Promise.resolve('');
-      return Promise.resolve(b.top(id, 'world')).then(function (t) {
-        if (!t) return ' (Gegenprobe nicht moeglich)';
-        var oben = t.rows && t.rows.length ? t.rows[0] : null, meins = t.mine || (t.rows || []).filter(function (r) { return r.me; })[0] || null;
-        var txt = [];
-        if (oben) txt.push('Platz 1: ' + (oben.name || '?') + ' Tag ' + oben.score);
-        if (meins) txt.push('ich: Platz ' + meins.rank + ' mit Tag ' + meins.score);
-        else if (t.rows) txt.push('ich noch nicht in den Top-Zeilen');
-        return ' | Rangliste: ' + txt.join(', ');
-      }).catch(function () { return ' (Gegenprobe nicht moeglich)'; });
-    }
+    // (Die Ranglisten-Funktionen stehen jetzt oben im Modul - der Rang-Waechter
+    //  braucht sie schon beim Spielstart, ohne offenes Menue.)
     function siegAblauf(ziel, mitTag) {
       var g2 = game();
       if (!g2 || !g2.state) { meldung('Kein Spielstand geladen - starte erst eine Partie.', false); return; }
@@ -1183,7 +1277,16 @@
       });
     }
     function setzeTagUndSieg(ziel) { siegAblauf(ziel, true); }
-    function siegJetzt() { siegAblauf(null, false); }    panel.appendChild(section('tag', 'Tag & Rangliste', [
+    function siegJetzt() { siegAblauf(null, false); }
+    // Rang-Waechter: Schalter + Stand (laeuft auch bei geschlossenem Menue)
+    var wacheBox = el('input', { type: 'checkbox' });
+    wacheBox.checked = wacheAn();
+    wacheBox.addEventListener('change', function () {
+      S.wache = !!wacheBox.checked; save();
+      wacheText(S.wache ? 'Wächter: an - prüft kurz nach dem Start und alle ' + wacheSekunden() + ' s.' : 'Wächter: aus.');
+      if (S.wache) { wacheNaechste = 0; setTimeout(function () { wacheJetzt(false); }, 300); }
+    });
+    panel.appendChild(section('tag', 'Tag & Rangliste', [
       el('div', { class: 'row' }, [
         el('span', { class: 'nm', text: 'Tag im Spielstand:' }), dayIn,
         el('button', { text: 'Setzen', onclick: function () { tagSetzen(dayIn.value); } }),
@@ -1203,6 +1306,11 @@
         el('button', { text: 'Sieg jetzt (Asteroid leeren)', onclick: function () { siegJetzt(); } }),
         el('button', { text: 'Lage neu lesen', onclick: function () { lageText(); render(); } })
       ]),
+      el('div', { class: 'row' }, [
+        el('label', { class: 'tg' }, [wacheBox, el('span', { text: 'Rang-Wächter: bei jedem Spielstart prüfen und Platz 1 automatisch zurückholen' })]),
+        el('button', { text: 'Jetzt prüfen', onclick: function () { wacheJetzt(false); } })
+      ]),
+      el('div', { class: 'sub', id: 'na-wache-stand', text: wacheStand }),
       tagMeld,
       lageOut,
       el('div', { class: 'sub', text: 'So funktioniert die Rangliste: „Abschlusstag“ zählt aufsteigend (Tag 1 = Platz 1, Tag 90 = weit unten), erlaubt sind nur 1–90. „Beste Schicht“ zählt absteigend (mehr m³ = besser). „Spielzeit“ läuft ebenfalls aufsteigend. Nichts eingetragen wird im Modus „Entspannt“ und im Nachspiel/Vertragsmodus. Wichtig: Die Werte gehen an die öffentliche Steam-Bestenliste, also für andere sichtbar.' })
@@ -1474,6 +1582,7 @@
       if (now - lastTick > 2000) { lastTick = now; try { g.refreshHub && g.refreshHub(); } catch (e) {} }
     }
     if (S.blockAch && (used || anyCheatOn()) && g.achievements) g.achievements.held = true;
+    wacheTick();
   }
   setInterval(tick, 250);
 
