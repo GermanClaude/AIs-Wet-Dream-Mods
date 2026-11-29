@@ -145,3 +145,59 @@ dahinter bjustincobb Tag 6.
 - Wichtige Grenze: dass sich die **anderen gegenseitig** nicht hören, lässt sich vom eigenen Client
   aus nicht steuern (Sprachdaten laufen direkt über Steam zwischen den Spielern). Lokal möglich:
   selbst stumm (`S.stumm`) und alle anderen stumm (`setMuted` für jeden Sprecher).
+## 1.5.27 / 1.5.28 (29.11.2026) – Fenster mit Reitern + Erz in einem Treffer
+
+### Menü ist jetzt ein richtiges Fenster
+- Statt einer langen Liste aufklappbarer `<details>` gibt es ein Panel mit Titelleiste,
+  Reiter-Leiste, scrollendem Inhalt und Größen-Griff.
+- Reiter: **Start** (Alles F4, Geld, Überleben), **Abbau** (Erz, Werkzeug, Laderaum,
+  Hacker-Modus), **Handel** (Metallpreise), **Upgrades** (Fähigkeiten, Werkzeug, Geschütze,
+  Sprengladungen, Schiffswaffen, Drohnen), **Koop** (Sitzungen/Passwörter, Stimmen),
+  **Rangliste** (Tag & Rangliste), **Mehr** (Putzen, Freischalten, Erfolge).
+- Fenster: an der Titelleiste **verschiebbar**, unten rechts **in der Größe ziehbar**
+  (mind. 340×220), **A− / A+** skaliert Schrift und Fenster (0,75×–2×), **×** schließt.
+  Lage/Größe liegen in `S.ui` und bleiben gespeichert. Nach jedem Neuzeichnen wird das
+  Fenster im Bildschirm gehalten (nicht aus dem Rand schieben).
+- **Wichtig für die Klicks:** Im laufenden Spiel liegt die 3D-Ebene über dem Menü, `e.target`
+  ist dann nicht das Panel. Darum werden Titelleiste und Größen-Griff **über Koordinaten**
+  getroffen (`naImBereich`), nicht über `closest()`.
+- Klick auf einen Schieberegler setzt den Wert jetzt an die Klickstelle (Ziehen kommt im
+  Spiel nicht an); `change`/`input` werden ausgelöst.
+- Doppelauslösung behoben: Kommt der Klick wirklich am Panel an (`panel.contains(e.target)`),
+  wird er nicht zusätzlich selbst geklickt (Checkboxen kippten sonst doppelt zurück).
+  Rechts-/Mittelklick löst nichts mehr aus (`e.button !== 0`).
+- Entf lässt Eingabefelder in Ruhe (vorher klappte das Menü beim Tippen im Passwortfeld zu).
+- Scrollposition bleibt beim Neuzeichnen erhalten; aktiver Reiter in `S.tab`.
+- Schrift: `<style>` hängt **im Panel** (steht damit im Dokument hinter allen Spiel-Styles),
+  Kette „Segoe UI Variable Text, Segoe UI, Tahoma, Noto Sans, system-ui“, tabellarische
+  Zahlen für Werte/Prozente. Die Spiel-Schrift kennt keine Umlaute – das war die „komische Schrift“.
+
+### Erz in einem Treffer (Reiter Abbau)
+- Neuer Schalter `S.erzAuto`: Ein Treffer auf ein Erz (Eisen, Nickel, Gold, Kristall, Titan …)
+  baut den **kompletten Vorrat genau dieses Erzes** sofort ab und lädt ihn ein.
+- Umsetzung: Hook auf `world.carve` (wird pro Asteroid neu gesetzt – `erzGehakt` merkt das
+  world-Objekt, nicht nur „true“). Material an der Trefferstelle wird aus `world.mat`
+  gelesen (`idx = x + n*(y + n*z)`, mit Längenprüfung), Hilfsweise `arguments[7]`
+  (Material-Übergabe von `shipCarveIn`).
+- Abbau: alle Voxel mit `density >= 128 && mat === matId` → `density = 0`,
+  danach `world.measure()` (rechnet `remainingVol`, füllt `scanDirty` → Mesher baut die
+  Chunks neu) und `ctx.chunks.markBox(0,0,0,n-1,n-1,n-1)`.
+- Gutschrift wie im Spiel: `Ks = 0.3` Einheiten je Erz-Brocken → `run.fromGuns(mat, treffer*0.3)`.
+  Was nicht in den Laderaum passt (Schiffsladeraum nicht freigeschaltet), geht auf
+  `state.bank[mat]` – nichts geht verloren, nichts wird doppelt gebucht
+  (undefined/null von `fromGuns` = „alles eingeladen“).
+- Knöpfe: **Jetzt alles Erz abbauen**, **Vorrat zeigen** (m³ je Erz aus `world.density`),
+  **Auto aus**. Drossel 400 ms je Material, Ausführung 60 ms verzögert (nach dem Spiel-Aufruf).
+
+### Veröffentlichung
+- `bauen.py` → `NoAsteroids-Cheat.asarpatch.json` **1.5.28**, 90.952 Bytes,
+  sha256 `72fc10af…f28949`; `app.asar` = 613.427.295 Bytes (Version 1.5.28, Marker 1,
+  Haken 1×, naBlast 2×). Katalog-Commit `67740d3`, Download-URL gesetzt und geprüft
+  (Bytes + SHA identisch). Manager-Zustand 1.5.28.
+- Prüfer-Agent hat 5 echte Fehler gefunden (Hook nur beim ersten Asteroid, Ziehen über
+  `closest()` im Spiel wirkungslos, Doppelklick, `fromGuns`-undefined = doppelte Gutschrift,
+  fehlende Index-/Längenprüfung) – alle behoben.
+
+### Offen
+- **Live noch nicht getestet** (Spiel lief beim Einspielen; Nutzer beendet und startet selbst).
+  Beim ersten Start prüfen: Reiter, Verschieben, Größe, Umlaute, Erz-Treffer.
