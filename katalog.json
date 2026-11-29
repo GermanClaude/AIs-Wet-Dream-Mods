@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "AIs Wet Dream",
-  "aktualisiert": "2026-11-29T12:22:27.056Z",
+  "aktualisiert": "2026-11-29T12:23:08.476Z",
   "einreichen": null,
   "spiele": [
     {
@@ -22,34 +22,6 @@
     }
   ],
   "mods": [
-    {
-      "id": "can-em-all/bepinex-6-il2cpp-mod-loader",
-      "spiel": "can-em-all",
-      "name": "BepInEx 6 (IL2CPP) - Mod-Loader",
-      "version": "6.0.0-be.793",
-      "kategorie": "loader",
-      "beschreibung": "BepInEx 6 Bleeding Edge (Build be.793, Unity IL2CPP, Windows x64) - der Mod-Loader, den Can 'Em All-Mods wie Schichtbetrieb brauchen. Wird in den Spielordner entpackt (BepInEx-Ordner, dotnet-Ordner, winhttp.dll, doorstop_config.ini).\n\nWichtig: Der erste Spielstart nach der Installation dauert deutlich länger (1-3 Minuten), weil BepInEx einmalig die Spieldateien aufbereitet. Danach startet das Spiel normal.\n\nQuelle: offizielles BepInEx-Projekt (builds.bepinex.dev), Lizenz LGPL-2.1. Unverändert, nur die changelog.txt wurde weggelassen.",
-      "autor": "GermanClaude",
-      "nurEinzelspieler": false,
-      "abhaengigkeiten": [],
-      "bild": null,
-      "veroeffentlicht": "2026-11-29T12:15:21.946Z",
-      "release": {
-        "id": 462325516,
-        "tag": "mod--can-em-all--bepinex-6-il2cpp-mod-loader--v6.0.0-be.793"
-      },
-      "dateien": [
-        {
-          "name": "BepInEx-6-IL2CPP-be793.zip",
-          "art": "zip",
-          "ziel": "@spiel",
-          "ersteEbeneUeberspringen": false,
-          "groesse": 35433175,
-          "sha256": "5bcedb320f27a6c390d5c252cceb2830aee6d87ff0507305472a3cfa6a53228f",
-          "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--can-em-all--bepinex-6-il2cpp-mod-loader--v6.0.0-be.793/BepInEx-6-IL2CPP-be793.zip"
-        }
-      ]
-    },
     {
       "id": "can-em-all/schichtbetrieb-koop-fuer-bis-zu-4-spieler",
       "spiel": "can-em-all",
