@@ -1,4 +1,7 @@
 /* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
+   1.5.31: Tasten selbst belegen - jede Aktion auf jede Taste, dazu eine Kombi-Taste,
+   die mehrere Aktionen nacheinander ausfuehrt. Neu im Koop: "Alle rauswerfen" (nur
+   Host, ueber die echte Kick-Bruecke des Spiels naCoop.kick) und "Alle wieder zulassen".
    1.5.18: Werkzeug-Reichweite, Radius und Wucht einstellbar (Laser/Plasma reichen
    ueber die ganze Karte, ein Schlag raeumt riesige Brocken weg) + Sammelknopf
    "Hacker-Modus" fuer den Koop. Als Host gilt der Abbau fuer alle in der Lobby.
@@ -259,9 +262,9 @@
     ['abbau', 'Abbau', ['erz', 'seil', 'werkzeug', 'laderaum', 'hacker']],
     ['handel', 'Handel', ['preise']],
     ['ups', 'Upgrades', ['skills', 'toolUps', 'gunUps', 'chargeUps', 'waffen', 'drohnen']],
-    ['koop', 'Koop', ['koop', 'stimmen']],
+    ['koop', 'Koop', ['koop', 'raus', 'stimmen']],
     ['rank', 'Rangliste', ['tag']],
-    ['mehr', 'Mehr', ['putzen', 'frei', 'erfolge']]
+    ['mehr', 'Mehr', ['tasten', 'kombi', 'putzen', 'frei', 'erfolge']]
   ];
   var SEC_ZU = {};
   TABS.forEach(function (t) { t[2].forEach(function (id) { SEC_ZU[id] = t[0]; }); });
@@ -864,6 +867,55 @@
     });
     if (dRows.length) panel.appendChild(section('drohnen', 'Drohnen', dRows));
 
+    // ---- Tasten selbst belegen ----
+    var tkMeld = el('div', { class: 'sub', text: '' });
+    function tkSag(txt, gut) { tkMeld.style.color = gut === false ? '#fca5a5' : '#86efac'; tkMeld.textContent = txt; }
+    var tkRows = Object.keys(TASTEN_STD).map(function (name) {
+      return el('div', { class: 'row' }, [
+        el('span', { class: 'nm', text: TASTEN_TXT[name] }),
+        el('span', { class: 'pct', text: tasteName(tasteVon(name)) }),
+        el('button', { text: 'Taste festlegen', onclick: function () { tasteFangenStart(name, tkMeld); } }),
+        el('button', { text: 'Aus', onclick: function () { tasteSetzen(name, ''); render(); } })
+      ]);
+    });
+    panel.appendChild(section('tasten', 'Tasten selbst belegen', [
+      el('div', { class: 'sub', text: 'Jede Aktion lässt sich auf eine beliebige Taste legen – die Tasten wirken auch, wenn das Menü zu ist. Auf „Taste festlegen“ drücken und dann die gewünschte Taste drücken (Esc bricht ab). Buchstaben und Zahlen gehen auch; in einem Eingabefeld tippen bleibt normal. Entf bleibt für das Menü selbst.' })
+    ].concat(tkRows, [
+      el('div', { class: 'row' }, [
+        el('button', { text: 'Alle zurücksetzen', onclick: function () { S.tasten = {}; save(); render(); } })
+      ]),
+      tkMeld,
+      el('div', { class: 'sub', text: 'Standard: F4 alles geben · F6 alles putzen · F7 sofort zum Lander · F8 Sieg jetzt · F9 Tag 10 + Sieg · F10 Tag 1 + Sieg. Tag 5 + Sieg und „alle rauswerfen“ sind absichtlich ohne Taste – die legst du selbst fest.' })
+    ])));
+
+    // ---- Kombi: eine Taste, mehrere Aktionen ----
+    var kbAn = el('input', { type: 'checkbox' }); kbAn.checked = !!kombi().an;
+    kbAn.addEventListener('change', function () { kombi().an = kbAn.checked; save(); });
+    function kbHaken(aktion) {
+      var c = el('input', { type: 'checkbox' }); c.checked = kombi().was.indexOf(aktion) >= 0;
+      c.addEventListener('change', function () {
+        var k = kombi(), i = k.was.indexOf(aktion);
+        if (c.checked && i < 0) k.was.push(aktion);
+        if (!c.checked && i >= 0) k.was.splice(i, 1);
+        save();
+      });
+      return el('label', { class: 'tg' }, [c, el('span', { text: TASTEN_TXT[aktion] })]);
+    }
+    panel.appendChild(section('kombi', 'Eine Taste, alles zusammen (Kombi)', [
+      el('label', { class: 'tg' }, [kbAn, el('span', { text: 'Kombi-Taste benutzen (eine Taste löst den ganzen Ablauf aus)' })]),
+      el('div', { class: 'row' }, [
+        el('span', { class: 'nm', text: 'Kombi-Taste:' }),
+        el('span', { class: 'pct', text: tasteName(kombi().taste) }),
+        el('button', { text: 'Taste festlegen', onclick: function () { tasteFangenStart('kombi', tkMeld); } }),
+        el('button', { text: 'Aus', onclick: function () { kombi().taste = ''; kombi().an = false; save(); render(); } })
+      ])
+    ].concat(Object.keys(TASTEN_STD).filter(function (a) { return a !== 'raus'; }).map(kbHaken), [
+      el('div', { class: 'row' }, [
+        el('button', { text: 'Jetzt einmal ausführen', onclick: function () { kombiLauf(); } })
+      ]),
+      el('div', { class: 'sub', text: 'Die Aktionen laufen in der Reihenfolge der Liste oben. Typisch: alles geben → alles putzen → sofort zum Lander → Sieg eintragen. „Alle rauswerfen“ bleibt absichtlich draußen, damit die Taste niemanden versehentlich erwischt.' })
+    ])));
+
     // Putzen & Waschen
     var turbo = el('input', { type: 'checkbox' }); turbo.checked = !!S.sprayTurbo;
     turbo.addEventListener('change', function () { S.sprayTurbo = turbo.checked; if (S.sprayTurbo) used = true; save(); tick(); });
@@ -994,6 +1046,19 @@
       el('label', { class: 'tg' }, [ichStumm, el('span', { text: 'Ich bin für die ganze Runde stumm – Mikrofon komplett aus, egal wie Push-to-Talk eingestellt ist' })]),
       stimMeld,
       el('div', { class: 'sub', text: 'Wirkt auf die Crew-Stimmen (0 = aus, 1 = normal, 2 = doppelt so laut). Gilt nur bei dir auf dem Kopfhörer – die anderen hören sich unverändert.' })
+    ]));
+
+    // ---- Koop: alle rauswerfen (nur Host) ----
+    var rausMeld = el('div', { class: 'sub', text: '' });
+    function rausSag(txt, gut) { rausMeld.style.color = gut === false ? '#fca5a5' : '#86efac'; rausMeld.textContent = txt; }
+    panel.appendChild(section('raus', 'Koop: alle rauswerfen', [
+      el('div', { class: 'row' }, [
+        el('button', { class: 'red', text: 'ALLE RAUSWERFEN', onclick: function () { alleRauswerfen(rausSag); } }),
+        el('button', { text: 'Alle wieder zulassen', onclick: function () { alleZulassen(rausSag); } }),
+        el('button', { text: 'Wer ist da?', onclick: function () { rausLage(rausSag); } })
+      ]),
+      rausMeld,
+      el('div', { class: 'sub', text: 'Nur als Host. Das Spiel wirft die Gäste wirklich aus der Sitzung (ihre Verbindung wird beendet) – genau wie der Kick-Knopf im Koop-Fenster, nur alle auf einmal. Freunde des Hosts dürfen später wieder rein, alle anderen stehen bis zum Sitzungsende auf der Sperrliste; „Alle wieder zulassen“ hebt das auf. Für Spaß unter Freunden gedacht, nicht um fremde Lobbys zu leeren.' })
     ]));
 
     // ---- Tag & Rangliste ----
@@ -1552,18 +1617,179 @@
     var g = game();
     toast(!g || !g.state ? 'Kein Spielstand geladen - starte erst ein Spiel.' : 'Tastenkuerzel nicht bereit - drueck Entf und dann den Knopf im Menue.', false);
   }
+  // ---- Tastenbelegung: jede Aktion auf jede Taste ---------------------------
+  // Bisher waren F4/F7/F8/F9/F10 fest verdrahtet. Jetzt steht die Belegung in
+  // S.tasten (localStorage) - ist dort nichts eingetragen, gilt der Standard.
+  // Getroffen wird immer der Tastencode (e.code, z.B. "KeyG", "F7"), damit es
+  // unabhaengig von SHIFT/AltGr und Tastaturlayout bleibt.
+  var TASTEN_STD = { alles: 'F4', putzen: 'F6', lander: 'F7', sieg: 'F8', tag10: 'F9', tag1: 'F10', tag5: '', raus: '' };
+  var TASTEN_TXT = {
+    alles: 'Alles geben (Geld, Werkzeuge, Upgrades)',
+    putzen: 'Alles putzen (Schiff + Lander)',
+    lander: 'Sofort zum Lander',
+    sieg: 'Sieg jetzt (Rangliste, aktueller Tag)',
+    tag1: 'Tag 1 + Sieg (Platz 1)',
+    tag5: 'Tag 5 + Sieg',
+    tag10: 'Tag 10 + Sieg',
+    raus: 'Alle aus der Lobby werfen (nur Host)'
+  };
+  function tasten() { if (!S.tasten || typeof S.tasten !== 'object') S.tasten = {}; return S.tasten; }
+  function tasteVon(name) {
+    var t = tasten();
+    if (Object.prototype.hasOwnProperty.call(t, name)) return String(t[name] || '');
+    return TASTEN_STD[name] || '';
+  }
+  function tasteSetzen(name, code) { tasten()[name] = String(code || ''); save(); }
+  var TASTEN_NAME = {
+    Escape: 'Esc', Delete: 'Entf', Space: 'Leertaste', Tab: 'Tab', Enter: 'Enter', Backspace: 'Rücktaste',
+    Insert: 'Einfg', Home: 'Pos1', End: 'Ende', PageUp: 'Bild auf', PageDown: 'Bild ab',
+    ArrowUp: 'Pfeil hoch', ArrowDown: 'Pfeil runter', ArrowLeft: 'Pfeil links', ArrowRight: 'Pfeil rechts',
+    Minus: 'Minus', Equal: 'Plus', Comma: 'Komma', Period: 'Punkt', Slash: 'Schrägstrich', Backslash: 'ß',
+    Semicolon: 'Ö', Quote: 'Ä', BracketLeft: 'Ü', BracketRight: 'Plus', Backquote: 'Accent',
+    CapsLock: 'Feststelltaste', ShiftLeft: 'Shift links', ShiftRight: 'Shift rechts',
+    ControlLeft: 'Strg links', ControlRight: 'Strg rechts', AltLeft: 'Alt links', AltRight: 'AltGr'
+  };
+  function tasteName(code) {
+    if (!code) return '— keine —';
+    if (TASTEN_NAME[code]) return TASTEN_NAME[code];
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+    if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+    if (/^Numpad[0-9]$/.test(code)) return 'Num ' + code.slice(6);
+    return code;
+  }
+  function aktionFuerTaste(code) {
+    var namen = Object.keys(TASTEN_STD), i, v;
+    for (i = 0; i < namen.length; i++) { v = tasteVon(namen[i]); if (v && v === code) return namen[i]; }
+    return '';
+  }
+  // Kombi: eine Taste loest mehrere Aktionen nacheinander aus.
+  function kombi() {
+    if (!S.kombi || typeof S.kombi !== 'object') S.kombi = { taste: '', an: false, was: ['alles', 'putzen', 'lander'] };
+    if (typeof S.kombi.taste !== 'string') S.kombi.taste = '';
+    if (!Array.isArray(S.kombi.was)) S.kombi.was = ['alles'];
+    return S.kombi;
+  }
+  // Merkt sich, dass die naechste gedrueckte Taste gespeichert werden soll.
+  var tasteFangen = null;
+  function tasteFangenStart(ziel, meld) {
+    tasteFangen = { ziel: ziel, meld: meld || null };
+    if (meld) { meld.style.color = '#e2e8f0'; meld.textContent = 'Drück jetzt die Taste, die du willst … (Esc bricht ab)'; }
+  }
+  // Eine einzelne Aktion ausloesen - auch bei geschlossenem Menue.
+  function tasteWirkung(name) {
+    if (name === 'lander') { var r = sofortLander(); toast(r.text, r.ok); return; }
+    if (name === 'alles') { allesJetzt(false); return; }
+    if (name === 'putzen') { putzLauf('alles', 0, function (txt, gut) { toast(txt, gut); }); return; }
+    if (name === 'raus') { alleRauswerfen(function (t, g2) { toast(t, g2); }); return; }
+    if (!panel || panel.hidden) toggle();
+    hotkey(name);
+  }
+  function kombiLauf() {
+    var k = kombi();
+    if (!k.was.length) { toast('Kombi: keine Aktion ausgewählt (Mehr → Kombi).', false); return; }
+    k.was.forEach(function (a) { try { tasteWirkung(a); } catch (e) {} });
+    toast('Kombi ausgeführt: ' + k.was.length + ' Aktionen.', true);
+  }
+
+  // ---- Koop: alle rauswerfen (echte Kick-Bruecke des Spiels) ----------------
+  // Das Spiel bietet im Koop-Fenster je Person einen Kick-Knopf; dahinter liegt
+  // window.naCoop.kick(id) (Electron-Bruecke, nur der Host darf). Wir holen uns die
+  // Leute aus naCoop.status().peers und schicken jeden einzeln durch.
+  function koopBruecke() { try { return globalThis.naCoop || null; } catch (e) { return null; } }
+  function koopStatus() {
+    var b = koopBruecke();
+    if (!b || typeof b.status !== 'function') return Promise.resolve(null);
+    try { return Promise.resolve(b.status()); } catch (e) { return Promise.resolve(null); }
+  }
+  function koopLeute(st) {
+    var out = [];
+    if (!st) return out;
+    var p = st.peers || [];
+    if (Array.isArray(p)) {
+      p.forEach(function (x) {
+        if (typeof x === 'string') out.push({ id: x, name: '' });
+        else if (x && x.id) out.push({ id: String(x.id), name: String(x.name || '') });
+      });
+    }
+    return out.filter(function (p2) { return p2.id.indexOf('bot:') !== 0; });
+  }
+  function alleRauswerfen(fertig) {
+    fertig = fertig || function () {};
+    var b = koopBruecke();
+    if (!b || typeof b.kick !== 'function') { fertig('Die Koop-Brücke ist nicht da – das geht nur in einer Koop-Sitzung.', false); return; }
+    koopStatus().then(function (st) {
+      if (!st) { fertig('Koop-Status nicht lesbar – bist du in einer Sitzung?', false); return; }
+      if (st.role !== 'host') {
+        fertig('Nur der Host kann rauswerfen - du bist ' + (st.role === 'client' ? 'Gast' : (st.role || 'nicht in einer Sitzung')) + '.', false);
+        return;
+      }
+      var leute = koopLeute(st);
+      if (!leute.length) { fertig('Niemand in der Lobby - außer dir ist keiner da.', false); return; }
+      var ok = 0;
+      leute.forEach(function (p) { try { b.kick(p.id); ok++; } catch (e) {} });
+      var namen = leute.map(function (p) { return p.name || 'Gast'; }).join(', ');
+      fertig(ok + ' von ' + leute.length + ' aus der Lobby geworfen (' + namen + ').', ok > 0);
+      try { render(); } catch (e) {}
+    }).catch(function () { fertig('Rauswerfen ging nicht (Fehler in der Koop-Brücke).', false); });
+  }
+  function alleZulassen(fertig) {
+    fertig = fertig || function () {};
+    var b = koopBruecke();
+    if (!b || typeof b.unkick !== 'function') { fertig('Die Koop-Brücke ist nicht da – das geht nur in einer Koop-Sitzung.', false); return; }
+    koopStatus().then(function (st) {
+      if (!st) { fertig('Koop-Status nicht lesbar – bist du in einer Sitzung?', false); return; }
+      if (st.role !== 'host') { fertig('Nur der Host kann die Sperrliste aufheben.', false); return; }
+      var weg = st.kicked || st.banned || [];
+      var ids = [];
+      if (Array.isArray(weg)) weg.forEach(function (x) { if (typeof x === 'string') ids.push(x); else if (x && x.id) ids.push(String(x.id)); });
+      if (!ids.length) { fertig('Niemand gesperrt – die Sperrliste ist leer.', true); return; }
+      var ok = 0;
+      ids.forEach(function (id) { try { b.unkick(id); ok++; } catch (e) {} });
+      fertig(ok + ' wieder zugelassen - sie dürfen neu beitreten.', ok > 0);
+      try { render(); } catch (e) {}
+    }).catch(function () { fertig('Wieder-Zulassen ging nicht.', false); });
+  }
+  function rausLage(fertig) {
+    koopStatus().then(function (st) {
+      if (!st) { fertig('Koop nicht aktiv (keine Sitzung).', false); return; }
+      var leute = koopLeute(st);
+      if (st.role !== 'host') { fertig('Du bist ' + (st.role === 'client' ? 'Gast' : (st.role || '?')) + ' – rauswerfen kann nur der Host.', false); return; }
+      fertig(leute.length ? 'In der Lobby: ' + leute.map(function (p) { return p.name || 'Gast'; }).join(', ') : 'Lobby leer – außer dir ist niemand da.', true);
+    }).catch(function () { fertig('Lage nicht lesbar.', false); });
+  }
+
   window.addEventListener('keydown', function (e) {
     var c = e.code || e.key;
-    if (c !== 'F9' && c !== 'F10' && c !== 'F8' && c !== 'F4' && c !== 'F7') return;
+    // Gerade wird eine Taste festgelegt?
+    if (tasteFangen) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      var f = tasteFangen; tasteFangen = null;
+      if (c === 'Escape') {
+        if (f.meld) { f.meld.style.color = '#93a6bd'; f.meld.textContent = 'Abgebrochen – nichts geändert.'; }
+        return;
+      }
+      if (f.ziel === 'kombi') { var k = kombi(); k.taste = c; k.an = true; save(); }
+      else tasteSetzen(f.ziel, c);
+      if (f.meld) { f.meld.style.color = '#86efac'; f.meld.textContent = 'Gespeichert: ' + tasteName(c) + '.'; }
+      try { render(); } catch (e3) {}
+      return;
+    }
     if (e.ctrlKey || e.altKey || e.metaKey) return;
+    // In einem Eingabefeld bleiben Buchstaben und Zahlen beim Feld - F-Tasten wirken weiter.
+    var tgt = e.target;
+    if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA') && !/^F\d{1,2}$/.test(c)) return;
+    var kk = kombi();
+    if (kk.an && kk.taste && c === kk.taste) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.repeat) return;
+      kombiLauf();
+      return;
+    }
+    var akt = aktionFuerTaste(c);
+    if (!akt) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.repeat) return;
-    if (c === 'F7') { var rl = sofortLander(); toast(rl.text, rl.ok); return; }   // sofort zum Lander
-    if (!panel || panel.hidden) toggle();
-    if (c === 'F4') hotkey('alles');
-    else if (c === 'F9') hotkey('tag10');
-    else if (c === 'F10') hotkey('tag1');
-    else if (c === 'F8') hotkey('sieg');
+    tasteWirkung(akt);
   }, true);
   window.addEventListener('keydown', function (e) {
     if (e.code !== 'Delete' && e.key !== 'Delete') return;
