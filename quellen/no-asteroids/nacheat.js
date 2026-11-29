@@ -14,7 +14,7 @@
   globalThis.__naCheatLoaded = true;
 
   var KEY = 'na-cheat-v1';
-  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, luft: false, free: false, inf: false, infAmount: 100000000, blockAch: true, lokal: true };
+  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, luft: false, free: false, inf: false, infAmount: 100000000, blockAch: true, lokal: true, walletAll: false };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
@@ -89,6 +89,17 @@
     used = true;
     return true;
   };
+
+  // ---- Kasse fuer alle offen (nur als Host) ----
+  // Das Spiel stellt bei offener Lobby die Kassen-Policy automatisch auf "Freunde".
+  // Als Host setzen wir sie hier dauerhaft auf "all" - dann darf jeder einkaufen.
+  function kasseAlle() {
+    var g = game(), c = g && g.coop;
+    if (!c || !get(function () { return c.hosting; })) return;
+    var cmd = c.commands;
+    if (!cmd || cmd.policy === 'all') return;
+    try { c.setWallet('all'); } catch (e) { try { cmd.policy = 'all'; } catch (e2) {} }
+  }
 
   // ---- Hilfen ----
   function fmt(n) { n = Math.floor(Number(n) || 0); return n.toLocaleString('de-DE'); }
@@ -196,6 +207,11 @@
         var lk = el('input', { type: 'checkbox' }); lk.checked = S.lokal !== false;
         lk.addEventListener('change', function () { S.lokal = lk.checked; save(); render(); });
         return el('label', { class: 'tg' }, [lk, el('span', { text: 'Koop: als Gast selbst kaufen und verkaufen (läuft auf deinem Spielstand, die gemeinsame Kasse der anderen bleibt unberührt - Host-Kasse wird nicht belastet)' })]);
+      })(),
+      (function () {
+        var wa = el('input', { type: 'checkbox' }); wa.checked = !!S.walletAll;
+        wa.addEventListener('change', function () { S.walletAll = wa.checked; save(); if (wa.checked) kasseAlle(); render(); });
+        return el('label', { class: 'tg' }, [wa, el('span', { text: 'Kasse für alle freischalten (nur als Host): jeder darf kaufen - auch Nicht-Freunde und bei offener Lobby' })]);
       })()
     ]));
 
@@ -449,6 +465,7 @@
     if (!g || !g.state) { if (basis) sprayTurbo(false); return; }
     if (S.sprayTurbo || basis) sprayTurbo(!!S.sprayTurbo);
     if (istGast()) lokalPatch();
+    if (S.walletAll) kasseAlle();
     if (S.inf && g.state.credits < S.infAmount) {
       g.state.credits = S.infAmount; used = true;
       var now = Date.now();
