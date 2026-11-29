@@ -1,4 +1,5 @@
 /* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
+   1.5.5: Neue Sektion "Tag & Rangliste" - Tag setzen und "Sieg jetzt".
    1.5.2: Als Gast laufen Kaeufe/Verkaeufe jetzt auf dem eigenen Spielstand
    (der Coop-Befehl geht nicht mehr an den Host). Die gemeinsame Kasse der
    anderen bleibt dadurch unberuehrt.
@@ -393,6 +394,56 @@
       el('label', { class: 'tg' }, [ach, el('span', { text: 'Erfolge sperren, sobald gecheatet wurde (empfohlen)' })]),
       el('div', { class: 'sub', text: used ? 'In dieser Sitzung wurde gecheatet.' : 'Noch nicht gecheatet in dieser Sitzung.' })
     ]));
+
+    // ---- Tag & Rangliste ----
+    var dayIn = el('input', { type: 'number', min: '1', max: '9999', step: '1', value: String(st.day) });
+    var lageOut = el('div', { class: 'sub', text: '' });
+    var tagMeld = el('div', { class: 'sub', text: '' });
+    function meldung(txt, gut) { tagMeld.textContent = txt; tagMeld.style.color = gut ? '#86efac' : '#fca5a5'; }
+    function lageText() {
+      var s = game().state, teile = [];
+      teile.push('Tag ' + s.day + ' von 90');
+      if (typeof s.leftVol === 'number') teile.push(Math.max(0, Math.round(s.leftVol)) + ' m³ übrig');
+      teile.push(s.relaxed ? 'Modus: Entspannt (keine Rangliste)' : 'Modus: Vertrag');
+      if (s.post) teile.push('Nachspiel/Vertrag (keine Rangliste)');
+      var crew = Math.max(1, 1 + ((get(function () { return game().coop.people; }) || 0)));
+      teile.push(crew >= 5 ? 'Rangliste: Crew 5–8' : crew >= 2 ? 'Rangliste: Crew 2–4' : 'Rangliste: Solo');
+      lageOut.textContent = teile.join(' · ');
+    }
+    function tagSetzen(v) {
+      var s = game().state, n = Math.round(Number(v));
+      if (!isFinite(n) || n < 1) { meldung('Bitte eine Zahl ab 1 eingeben.', false); return; }
+      s.day = n;
+      used = true;
+      dayIn.value = String(n);
+      try { game().refreshHub && game().refreshHub(); } catch (e) {}
+      meldung(n > 90 ? 'Tag ' + n + ' gesetzt. Achtung: ab Tag 90 endet die Partie beim nächsten Andocken.' : 'Tag ' + n + ' gesetzt.', n <= 90);
+      lageText();
+    }
+    panel.appendChild(section('tag', 'Tag & Rangliste', [
+      el('div', { class: 'row' }, [
+        el('span', { class: 'nm', text: 'Tag im Spielstand:' }), dayIn,
+        el('button', { text: 'Setzen', onclick: function () { tagSetzen(dayIn.value); } }),
+        el('button', { text: 'Tag 1', onclick: function () { tagSetzen(1); } }),
+        el('button', { text: 'Tag 90', onclick: function () { tagSetzen(90); } })
+      ]),
+      el('div', { class: 'row' }, [
+        el('button', { text: 'Sieg jetzt (Asteroid leeren)', onclick: function () {
+          var g2 = game();
+          if (!g2) return;
+          if (g2.phase !== 'hub' || g2.away) { meldung('Geh dafür ins Schiff (Übersicht) und drück den Knopf dann nochmal – nicht während des Grabens.', false); return; }
+          if (g2.state.post) { meldung('Im Nachspiel/Vertragsmodus trägt das Spiel keinen Ranglisten-Wert ein.', false); return; }
+          if (typeof g2.testWin !== 'function') { meldung('Diese Spielversion bietet die Funktion nicht an.', false); return; }
+          try { g2.testWin(); meldung('Ausgelöst – Abspann und Rangliste kommen jetzt (wenn Modus und Tag passen).', true); }
+          catch (e) { meldung('Ging nicht: ' + (e && e.message ? e.message : e), false); }
+        } }),
+        el('button', { text: 'Lage neu lesen', onclick: function () { lageText(); render(); } })
+      ]),
+      tagMeld,
+      lageOut,
+      el('div', { class: 'sub', text: 'Die Partie endet spätestens an Tag 90 (oder wenn der Asteroid leer ist). Die Rangliste „Abschlusstag“ zählt aufsteigend (kleiner = besser) und nimmt nur 1–90 an; im Modus „Entspannt“ oder im Nachspiel wird gar nichts eingetragen. Für Platz 1: Tag 1 setzen, dann „Sieg jetzt“.' })
+    ]));
+    lageText();
   }
 
   function giveTools() {
