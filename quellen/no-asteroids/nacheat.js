@@ -1,4 +1,5 @@
 /* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
+   1.5.6: Ein-Klick-Knopf "Auf Platz 1" (Tag 1 + Sieg) in der Sektion Tag & Rangliste.
    1.5.5: Neue Sektion "Tag & Rangliste" - Tag setzen und "Sieg jetzt".
    1.5.2: Als Gast laufen Kaeufe/Verkaeufe jetzt auf dem eigenen Spielstand
    (der Coop-Befehl geht nicht mehr an den Host). Die gemeinsame Kasse der
@@ -420,12 +421,31 @@
       meldung(n > 90 ? 'Tag ' + n + ' gesetzt. Achtung: ab Tag 90 endet die Partie beim nächsten Andocken.' : 'Tag ' + n + ' gesetzt.', n <= 90);
       lageText();
     }
+    // Ein Klick: Tag auf 1, Asteroid gilt als leer, Abspann + Ranglisten-Eintrag
+    function setzeTagUndSieg() {
+      var g2 = game();
+      if (!g2) return;
+      if (g2.phase !== 'hub' || g2.away) { meldung('Erst ins Schiff (Übersicht) gehen, dann den Knopf drücken - nicht während des Grabens.', false); return; }
+      if (g2.state.post) { meldung('Im Nachspiel/Vertragsmodus trägt das Spiel keinen Ranglisten-Wert ein.', false); return; }
+      if (g2.state.relaxed) { meldung('Modus „Entspannt“ schreibt keine Rangliste. Dafür eine Partie im Modus „Vertrag“ starten.', false); return; }
+      if (typeof g2.testWin !== 'function') { meldung('Diese Spielversion bietet die Funktion nicht an.', false); return; }
+      g2.state.day = 1; used = true;
+      try { g2.refreshHub && g2.refreshHub(); } catch (e) {}
+      try {
+        g2.testWin();
+        meldung('Tag auf 1 gesetzt, Abspann läuft - der Eintrag „Abschlusstag 1“ geht jetzt an die Steam-Rangliste. Hinweis: Der Eintrag ist öffentlich sichtbar.', true);
+      } catch (e) { meldung('Ging nicht: ' + (e && e.message ? e.message : e), false); }
+      lageText();
+    }
     panel.appendChild(section('tag', 'Tag & Rangliste', [
       el('div', { class: 'row' }, [
         el('span', { class: 'nm', text: 'Tag im Spielstand:' }), dayIn,
         el('button', { text: 'Setzen', onclick: function () { tagSetzen(dayIn.value); } }),
         el('button', { text: 'Tag 1', onclick: function () { tagSetzen(1); } }),
         el('button', { text: 'Tag 90', onclick: function () { tagSetzen(90); } })
+      ]),
+      el('div', { class: 'row' }, [
+        el('button', { text: 'AUF PLATZ 1 (Tag 1 + Sieg)', onclick: function () { setzeTagUndSieg(); } })
       ]),
       el('div', { class: 'row' }, [
         el('button', { text: 'Sieg jetzt (Asteroid leeren)', onclick: function () {
@@ -441,7 +461,7 @@
       ]),
       tagMeld,
       lageOut,
-      el('div', { class: 'sub', text: 'Die Partie endet spätestens an Tag 90 (oder wenn der Asteroid leer ist). Die Rangliste „Abschlusstag“ zählt aufsteigend (kleiner = besser) und nimmt nur 1–90 an; im Modus „Entspannt“ oder im Nachspiel wird gar nichts eingetragen. Für Platz 1: Tag 1 setzen, dann „Sieg jetzt“.' })
+      el('div', { class: 'sub', text: 'So funktioniert die Rangliste: „Abschlusstag“ zählt aufsteigend (Tag 1 = Platz 1, Tag 90 = weit unten), erlaubt sind nur 1–90. „Beste Schicht“ zählt absteigend (mehr m³ = besser). „Spielzeit“ läuft ebenfalls aufsteigend. Nichts eingetragen wird im Modus „Entspannt“ und im Nachspiel/Vertragsmodus. Wichtig: Die Werte gehen an die öffentliche Steam-Bestenliste, also für andere sichtbar.' })
     ]));
     lageText();
   }
