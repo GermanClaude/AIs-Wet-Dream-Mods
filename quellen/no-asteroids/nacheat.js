@@ -1,4 +1,5 @@
 /* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
+   1.5.14: F9 setzt Tag 5 + Sieg (Platz 1, deutlich unauffaelliger).
    1.5.13: F9 setzt Tag 5 + Sieg (Platz 1, etwas unauffaelliger als Tag 1).
    1.5.12: Rueckmeldung erscheint jetzt als Einblendung oben in der Mitte - auch bei
    geschlossenem Menue. F8/F9/F10 melden also sichtbar, was passiert ist (oder warum nicht).
@@ -471,32 +472,93 @@
       meldung(n > 90 ? 'Tag ' + n + ' gesetzt. Achtung: ab Tag 90 endet die Partie beim nächsten Andocken.' : 'Tag ' + n + ' gesetzt.', n <= 90);
       lageText();
     }
-    // Ein Klick: Tag setzen (Standard 1), Asteroid gilt als leer, Abspann + Ranglisten-Eintrag
-    function setzeTagUndSieg(ziel) {
-      var g2 = game();
-      if (!g2) return;
-      ziel = Math.max(1, Math.round(Number(ziel) || 1));
-      if (g2.phase !== 'hub' || g2.away) { meldung('Erst ins Schiff (Übersicht) gehen, dann den Knopf drücken - nicht während des Grabens. [phase=' + g2.phase + ', away=' + g2.away + ']', false); return; }
-      if (g2.state.post) { meldung('Im Nachspiel/Vertragsmodus trägt das Spiel keinen Ranglisten-Wert ein.', false); return; }
-      if (g2.state.relaxed) { meldung('Modus „Entspannt“ schreibt keine Rangliste. Dafür eine Partie im Modus „Vertrag“ starten.', false); return; }
-      if (typeof g2.testWin !== 'function') { meldung('Diese Spielversion bietet die Funktion nicht an.', false); return; }
-      g2.state.day = ziel; used = true;
-      try { g2.refreshHub && g2.refreshHub(); } catch (e) {}
+    // ---- Steam-Rangliste direkt schreiben (Bruecke naSteam im Spiel) ----
+    // Bisher lief der Eintrag nur ueber testWin() -> finish(). Das schreibt aber nur, wenn
+    // ending===0 ist, nicht "post", nicht "relaxed" und Steam Schreibrecht meldet. Darum
+    // schreiben wir den Wert direkt und nutzen testWin() nur noch fuer den Abspann.
+    function steamBoards() {
       try {
-        g2.testWin();
-        meldung('Tag auf ' + ziel + ' gesetzt, Abspann läuft - der Eintrag „Abschlusstag ' + ziel + '“ geht jetzt an die Steam-Rangliste. Hinweis: Der Eintrag ist öffentlich sichtbar.', true);
-      } catch (e) { meldung('Ging nicht: ' + (e && e.message ? e.message : e), false); }
-      lageText();
+        var w = (typeof globalThis !== 'undefined' ? globalThis : window);
+        var n = w.naSteam;
+        return n && n.boards && typeof n.boards.post === 'function' ? n.boards : null;
+      } catch (e) { return null; }
     }
-    function siegJetzt() {
+    function boardKennung(basis) {
+      var s = game() && game().state, jahr = (s && s.year) || 1;
+      return jahr > 1 ? basis + '_ng' + (jahr - 1) : basis;
+    }
+    function ranglisteSchreiben(ziel) {
+      return new Promise(function (fertig) {
+        var b = steamBoards();
+        if (!b) { fertig({ ok: false, text: 'kein Zugriff auf die Steam-Rangliste (Bruecke fehlt)' }); return; }
+        var st = null;
+        try { st = typeof b.status === 'function' ? b.status() : null; } catch (e) {}
+        if (!st) { fertig({ ok: false, text: 'Steam-Rangliste nicht verfuegbar (nicht angemeldet?)' }); return; }
+        if (!st.writes) { fertig({ ok: false, text: 'Steam nimmt in dieser Sitzung keine Eintraege an (kein Schreibrecht)' }); return; }
+        var s = game() && game().state, teile = [], gut = true;
+        var jahr = (s && s.year) || 1;
+        var liste = [{ id: 'days', wert: ziel, name: 'Abschlusstag (Jahr 1)' }];
+        if (jahr > 1) liste.push({ id: boardKennung('days'), wert: ziel, name: 'Abschlusstag (Jahr ' + jahr + ')' });
+        var crew = (s && s.crewMax) || 1;
+        var crewBasis = crew >= 5 ? 'crew8' : crew >= 2 ? 'crew4' : null;
+        if (crewBasis) {
+          liste.push({ id: crewBasis, wert: ziel, name: 'Crew ' + (crew >= 5 ? '5-8' : '2-4') });
+          if (jahr > 1) liste.push({ id: boardKennung(crewBasis), wert: ziel, name: 'Crew ' + (crew >= 5 ? '5-8' : '2-4') + ' (Jahr ' + jahr + ')' });
+        }
+        var zeit = s && s.play && Number(s.play.total);
+        if (isFinite(zeit) && zeit >= 1800) liste.push({ id: boardKennung('time'), wert: Math.round(zeit), name: 'Spielzeit' });
+        Promise.all(liste.map(function (a) {
+          return Promise.resolve(b.post(a.id, a.wert)).then(function (ok) {
+            teile.push(a.name + ' ' + (ok ? 'eingetragen' : 'abgelehnt'));
+            if (!ok) gut = false;
+          }).catch(function (e) {
+            teile.push(a.name + ' Fehler: ' + (e && e.message ? e.message : e));
+            gut = false;
+          });
+        })).then(function () {
+          fertig({ ok: gut, text: teile.join(', '), board: b, kennung: 'days' });
+        });
+      });
+    }
+    function rangNachweis(info) {
+      var b = info.board, id = info.kennung;
+      if (!b || typeof b.top !== 'function' || !id) return Promise.resolve('');
+      return Promise.resolve(b.top(id, 'world')).then(function (t) {
+        if (!t) return ' (Gegenprobe nicht moeglich)';
+        var oben = t.rows && t.rows.length ? t.rows[0] : null, meins = t.mine || (t.rows || []).filter(function (r) { return r.me; })[0] || null;
+        var txt = [];
+        if (oben) txt.push('Platz 1: ' + (oben.name || '?') + ' Tag ' + oben.score);
+        if (meins) txt.push('ich: Platz ' + meins.rank + ' mit Tag ' + meins.score);
+        else if (t.rows) txt.push('ich noch nicht in den Top-Zeilen');
+        return ' | Rangliste: ' + txt.join(', ');
+      }).catch(function () { return ' (Gegenprobe nicht moeglich)'; });
+    }
+    function siegAblauf(ziel, mitTag) {
       var g2 = game();
-      if (!g2) return;
-      if (g2.phase !== 'hub' || g2.away) { meldung('Geh dafür ins Schiff (Übersicht) und drück den Knopf dann nochmal – nicht während des Grabens.', false); return; }
-      if (g2.state.post) { meldung('Im Nachspiel/Vertragsmodus trägt das Spiel keinen Ranglisten-Wert ein.', false); return; }
-      if (typeof g2.testWin !== 'function') { meldung('Diese Spielversion bietet die Funktion nicht an.', false); return; }
-      try { g2.testWin(); meldung('Ausgelöst – Abspann und Rangliste kommen jetzt (wenn Modus und Tag passen).', true); }
-      catch (e) { meldung('Ging nicht: ' + (e && e.message ? e.message : e), false); }
+      if (!g2 || !g2.state) { meldung('Kein Spielstand geladen - starte erst eine Partie.', false); return; }
+      var tag = mitTag ? Math.max(1, Math.round(Number(ziel) || 1)) : Math.max(1, Math.round(Number(g2.state.day) || 1));
+      if (mitTag) { g2.state.day = tag; used = true; try { g2.refreshHub && g2.refreshHub(); } catch (e) {} }
+      if (g2.state.post) { g2.state.post = null; try { g2.changed && g2.changed(); } catch (e) {} }
+      meldung('Rangliste wird geschrieben (Tag ' + tag + ') ...', true);
+      ranglisteSchreiben(tag).then(function (r) {
+        var zusatz = '';
+        if (mitTag) {
+          try {
+            var vorher = g2.state.ending;
+            if (typeof g2.testWin === 'function') g2.testWin();
+            if (g2.state.ending === vorher && g2.state.ending === null && typeof g2.finish === 'function') g2.finish(0);
+          } catch (e) { zusatz = ' (Abspann ging nicht: ' + (e && e.message ? e.message : e) + ')'; }
+        }
+        var kopf = r.ok ? 'Rangliste: ' + r.text : 'Rangliste NICHT geschrieben: ' + r.text;
+        if (!r.ok) { meldung(kopf + ' (Modus: ' + (g2.state.relaxed ? 'Entspannt' : 'Vertrag') + ')' + zusatz, false); lageText(); return; }
+        rangNachweis(r).then(function (n) {
+          meldung(kopf + '.' + n + zusatz, true);
+          lageText();
+        });
+      });
     }
+    function setzeTagUndSieg(ziel) { siegAblauf(ziel, true); }
+    function siegJetzt() { siegAblauf(null, false); }
     panel.appendChild(section('tag', 'Tag & Rangliste', [
       el('div', { class: 'row' }, [
         el('span', { class: 'nm', text: 'Tag im Spielstand:' }), dayIn,
