@@ -243,6 +243,19 @@
     ]);
   }
 
+  // Diagnose: was meldet die Steam-Bruecke (Rangliste)?
+  function steamLage() {
+    try {
+      var n = globalThis.naSteam, b = n && n.boards;
+      if (!b) return ' · Steam: keine Bruecke';
+      var st = typeof b.status === 'function' ? b.status() : null;
+      var teile = ['Schreiben: ' + (st && st.writes ? 'erlaubt' : 'gesperrt')];
+      if (st && st.account) teile.push('Konto: ' + st.account);
+      try { teile.push('Funktionen: ' + Object.keys(b).join(',')); } catch (e2) {}
+      return ' · Steam: ' + teile.join(' | ');
+    } catch (e) { return ' · Steam: Fehler'; }
+  }
+
   function render() {
     if (!panel || panel.hidden) return;
     var g = game(), A = api(), st = g && g.state;
@@ -258,7 +271,7 @@
         var r = panel.getBoundingClientRect();
         var z = document.elementFromPoint(r.left + 40, r.top + 40);
         diag.textContent = 'Oben liegt: ' + (z ? z.tagName + (z.id ? '#' + z.id : '') + (z.className && typeof z.className === 'string' ? '.' + z.className.slice(0, 40) : '') : 'nichts') +
-          ' · Maus-Fang: ' + (document.pointerLockElement ? 'an' : 'aus');
+          ' · Maus-Fang: ' + (document.pointerLockElement ? 'an' : 'aus') + steamLage();
       } catch (e) { diag.textContent = 'Diagnose-Fehler'; }
     }, 400);
 
@@ -587,6 +600,15 @@
 
     // ---- Koop: alle Stimmen gleichzeitig regeln ----
     var stimMeld = el('div', { class: 'sub', text: '' });
+    var ichStumm = el('input', { type: 'checkbox' }); ichStumm.checked = !!S.stumm;
+    ichStumm.addEventListener('change', function () {
+      S.stumm = ichStumm.checked; save();
+      try { globalThis.__naStumm = !!S.stumm; } catch (e) {}
+      try { if (S.stumm && game().voice) game().voice.talk(false); } catch (e) {}
+      stimMeld.style.color = '#86efac';
+      stimMeld.textContent = S.stumm ? 'Dein Mikrofon ist jetzt für die ganze Runde aus – niemand hört dich, egal ob Push-to-Talk, offen oder Push-to-Mute eingestellt ist.' : 'Dein Mikrofon ist wieder normal.';
+      render();
+    });
     function koopIds() {
       var out = [];
       try {
@@ -625,6 +647,7 @@
         } }),
         el('button', { class: 'red', text: 'Alle normal', onclick: function () { stimMeld.style.color = '#86efac'; stimMeld.textContent = stimmenAlle(1, 1); } })
       ]),
+      el('label', { class: 'tg' }, [ichStumm, el('span', { text: 'Ich bin für die ganze Runde stumm – Mikrofon komplett aus, egal wie Push-to-Talk eingestellt ist' })]),
       stimMeld,
       el('div', { class: 'sub', text: 'Wirkt auf die Crew-Stimmen (0 = aus, 1 = normal, 2 = doppelt so laut). Gilt nur bei dir auf dem Kopfhörer – die anderen hören sich unverändert.' })
     ]));
@@ -703,6 +726,9 @@
             gut = false;
           });
         })).then(function () {
+          // Wichtig: ohne flush bleibt der Wert nur in der lokalen Warteschlange des Spiels
+          // und ist nach einem Neustart weg. Darum nach dem Schreiben sofort an Steam senden.
+          try { if (typeof b.flush === 'function') b.flush(); } catch (e) {}
           fertig({ ok: gut, text: teile.join(', '), board: b, kennung: 'days' });
         });
       });
@@ -745,8 +771,7 @@
       });
     }
     function setzeTagUndSieg(ziel) { siegAblauf(ziel, true); }
-    function siegJetzt() { siegAblauf(null, false); }
-    panel.appendChild(section('tag', 'Tag & Rangliste', [
+    function siegJetzt() { siegAblauf(null, false); }    panel.appendChild(section('tag', 'Tag & Rangliste', [
       el('div', { class: 'row' }, [
         el('span', { class: 'nm', text: 'Tag im Spielstand:' }), dayIn,
         el('button', { text: 'Setzen', onclick: function () { tagSetzen(dayIn.value); } }),
@@ -962,6 +987,7 @@
   var lastTick = 0;
   function tick() {
     var g = game();
+    try { globalThis.__naStumm = !!S.stumm; } catch (e) {}
     if (!g || !g.state) { if (basis) sprayTurbo(false); return; }
     if (S.sprayTurbo || basis) sprayTurbo(!!S.sprayTurbo);
     if (istGast()) lokalPatch();

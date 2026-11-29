@@ -131,6 +131,10 @@ spec = {
                 {'name': 'Koop-Stimmen merken', 'regex': False, 'pflicht': False,
                  'suche': 'setGain:(e,t)=>this.voice?.setGain(e,t)',
                  'ersatz': 'setGain:(e,t)=>{globalThis.__naCoop=this;return this.voice?.setGain(e,t)}'},
+                # 1.5.24: eigenes Mikro dauerhaft stumm (Schalter im Cheat-Menue)
+                {'name': 'Mikro stumm', 'regex': False, 'pflicht': False,
+                 'suche': 'micOn(){if(!this.voiceOpen())return!1;',
+                 'ersatz': 'micOn(){if(globalThis.__naStumm)return!1;if(!this.voiceOpen())return!1;'},
             ],
         },
     ],
