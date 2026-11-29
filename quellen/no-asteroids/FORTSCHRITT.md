@@ -82,3 +82,17 @@ dahinter bjustincobb Tag 6.
   sha256 fd937e89…, Commit 7ebf66b), Zustand 1.5.20, gepusht.
 - Live-Ergebnis im Spiel (Karte Jahr 2, F9 gedrueckt): Toast "Rangliste: Abschlusstag (Jahr 1)
   eingetragen ... Platz 1: Chuck (German) Legend Tag 10, ich: Platz 1 mit Tag 10".
+
+## 1.5.21 – Koop: Passwörter merken, Wartezeiten nach Host-Ende weg
+- Spiel-Code geprüft: Koop-Menü hat `#coop-hostpass` (Host setzt Passwort) und `#coop-pass` mit
+  `data-code` (Beitritt mit Passwort). Fehlertexte `coop.err.password/passwordNeed/kicked/hostLeft`.
+- Wartezeiten im Spiel: `bTe={build:1/0, kicked:3e4, closed:12e4, full:3e4}` -> Sperre nach Kick 30 s,
+  nach geschlossener Sitzung 2 Min, nach voller Sitzung 30 s.
+- Patch: `closed:12e4,full:3e4` -> `closed:0,full:0` (Name "Koop-Wartezeiten", pflicht False).
+  **kicked bleibt 3e4** – Kick-Sperre wird absichtlich NICHT ausgehebelt.
+- nacheat.js: Sektion "Koop: Sitzungen & Passwörter" mit `S.pw` (Code -> Passwort, nur localStorage
+  dieses PCs), `pwMerken()` (bei blur/change/Beitreten-Klick), `pwAuto()` (alle 700 ms: Feld
+  `#coop-pass` leeren Wert mit gemerktem Passwort füllen), Anzeigen/Löschen je Eintrag.
+- Installiert (563.291.371 Bytes), `node --check` OK, Gegenprobe HTML: Version 1.5.21, Marker 1,
+  `coop-pass` 3x, `pwAuto` 10x. Katalog 1.5.21 (65.162 Bytes, sha256 4afc56fa…, Commit a66f562),
+  Zustand 1.5.21, gepusht.
