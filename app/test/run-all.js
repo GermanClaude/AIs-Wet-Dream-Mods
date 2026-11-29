@@ -234,6 +234,18 @@ function schnappschuss(ordner) {
     assert.ok(!katalog.mods().some((m) => m.id === 'hogwarts-legacy/boese'));
     assert.ok(katalog.mods({ mitVersteckten: true }).some((m) => m.id === 'hogwarts-legacy/boese'));
   });
+  await test('Bearbeiten: Name, Autor, Kategorie und Abhängigkeiten änderbar (kein Re-Upload)', async () => {
+    let k = await admin.bearbeite('hogwarts-legacy/umhang', { name: 'Besserer Umhang', autor: 'Nathanael', kategorie: 'kosmetik', abhaengigkeiten: ['hogwarts-legacy/ue4ss'] });
+    const m = k.mods.find((x) => x.id === 'hogwarts-legacy/umhang');
+    assert.equal(m.name, 'Besserer Umhang');
+    assert.equal(m.autor, 'Nathanael');
+    assert.equal(m.kategorie, 'kosmetik');
+    assert.deepEqual(m.abhaengigkeiten, ['hogwarts-legacy/ue4ss']);
+    // Selbstabhängigkeit wird herausgefiltert
+    k = await admin.bearbeite('hogwarts-legacy/umhang', { abhaengigkeiten: ['hogwarts-legacy/umhang', 'hogwarts-legacy/ue4ss'] });
+    assert.deepEqual(k.mods.find((x) => x.id === 'hogwarts-legacy/umhang').abhaengigkeiten, ['hogwarts-legacy/ue4ss']);
+  });
+
   await test('Löschen: Loader mit Abhängigen geht nicht, Mod mit Release schon', async () => {
     await wirft(() => admin.loesche('hogwarts-legacy/ue4ss'), /gebraucht/);
     const vorher = mock.zustand.releases.size;

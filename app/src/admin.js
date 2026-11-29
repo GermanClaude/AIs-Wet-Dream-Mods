@@ -312,7 +312,8 @@ class Admin {
     return this.aendereKatalog(`Bearbeitet: ${modId}`, (k) => {
       const m = k.mods.find((x) => x.id === modId);
       if (!m) throw new Error('Mod nicht im Katalog.');
-      for (const f of ['name', 'beschreibung', 'kategorie', 'nurEinzelspieler', 'abhaengigkeiten']) if (felder[f] !== undefined) m[f] = felder[f];
+      for (const f of ['name', 'beschreibung', 'autor', 'kategorie', 'nurEinzelspieler', 'abhaengigkeiten']) if (felder[f] !== undefined) m[f] = felder[f];
+      m.abhaengigkeiten = (m.abhaengigkeiten || []).filter((d) => d && d !== modId); // nie von sich selbst abhängig
       const fehler = pruefeMod(m);
       if (fehler.length) throw new Error(fehler.join('; '));
     });

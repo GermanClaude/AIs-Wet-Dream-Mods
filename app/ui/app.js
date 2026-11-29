@@ -630,10 +630,20 @@ function bildWahl({ quelle, name, waehle, entferne }) {
 }
 
 function bearbeiteMod(m) {
-  const d = { name: m.name, beschreibung: m.beschreibung || '' };
+  const d = { name: m.name, beschreibung: m.beschreibung || '', autor: m.autor || '' };
   const kat = h('select', {}, Object.entries(S.kategorien).map(([k, t]) => h('option', { value: k }, t)));
   kat.value = m.kategorie;
   const einzel = h('input', { type: 'checkbox', checked: m.nurEinzelspieler });
+  // Abhängigkeiten dieser Mod bearbeiten (andere Mods desselben Spiels, die vorher installiert werden).
+  const deps = new Set(m.abhaengigkeiten || []);
+  const depMods = S.mods.filter((x) => x.spiel === m.spiel && x.id !== m.id);
+  const depBox = depMods.length
+    ? h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '10px 18px' } }, depMods.map((x) => {
+      const c = h('input', { type: 'checkbox', checked: deps.has(x.id) });
+      c.addEventListener('change', () => { if (c.checked) deps.add(x.id); else deps.delete(x.id); });
+      return h('label', { class: 'haken' }, c, `${x.name}${x.kategorie === 'loader' ? ' (Loader)' : ''}`);
+    }))
+    : h('small', { style: { color: 'var(--leise)' } }, 'Keine anderen Mods für dieses Spiel.');
   const b = { aktion: null, datei: null }; // aktion: null = unverändert, 'neu', 'weg'
   const bildPlatz = h('div');
   const zeigeBild = () => {
@@ -650,14 +660,16 @@ function bearbeiteMod(m) {
     h('div', { class: 'dinhalt' },
       h('div', { class: 'formular' },
         feld('Name', eingabe(d, 'name')), feld('Kategorie', kat),
+        feld('Autor', eingabe(d, 'autor', { placeholder: 'wer die Mod gemacht hat' })),
+        h('label', { class: 'haken feld', style: { alignSelf: 'end', paddingBottom: '9px' } }, einzel, 'Nur Einzelspieler'),
         feld('Beschreibung', eingabe(d, 'beschreibung', { mehrzeilig: true }), { voll: true }),
-        h('label', { class: 'haken feld voll' }, einzel, 'Nur Einzelspieler'),
+        feld('Braucht (wird automatisch mitinstalliert)', depBox, { voll: true }),
         feld('Vorschaubild', bildPlatz, { voll: true })),
       h('div', { class: 'knopfreihe', style: { marginTop: '16px' } },
         h('button', { class: 'knopf', onclick: schliesseDialog }, 'Abbrechen'),
         h('button', { class: 'knopf haupt-k', onclick: async () => {
           try {
-            setzeZustand(await ruf(awd.admin.bearbeiten(m.id, { name: d.name, beschreibung: d.beschreibung, kategorie: kat.value, nurEinzelspieler: einzel.checked })));
+            setzeZustand(await ruf(awd.admin.bearbeiten(m.id, { name: d.name, beschreibung: d.beschreibung, autor: d.autor, kategorie: kat.value, nurEinzelspieler: einzel.checked, abhaengigkeiten: [...deps] })));
             if (b.aktion === 'neu') setzeZustand(await ruf(awd.admin.bildSetzen(m.id, b.datei.id)));
             if (b.aktion === 'weg') setzeZustand(await ruf(awd.admin.bildSetzen(m.id, null)));
             schliesseDialog(); toast('Gespeichert.', 'gut');
