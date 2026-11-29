@@ -118,6 +118,11 @@ $('spielSuche').addEventListener('input', (e) => { ui.spielSuche = e.target.valu
 function modsFuer(spielId) { return S.mods.filter((m) => m.spiel === spielId); }
 
 function zeichneSeite() {
+  // Öffentliche Version: Admin-Knopf gibt es nicht.
+  const adminKnopf = document.querySelector('#nav button[data-ansicht="admin"]');
+  if (adminKnopf) adminKnopf.hidden = !!S.app.oeffentlich;
+  if (S.app.oeffentlich && ui.ansicht === 'admin') ui.ansicht = 'entdecken';
+
   document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('aktiv', !ui.spielId && b.dataset.ansicht === ui.ansicht));
   const n = Object.keys(S.installiert).length;
   $('zahlInstalliert').textContent = n ? (S.updates.length ? `${n} · ${S.updates.length}↑` : n) : '';
@@ -139,6 +144,9 @@ function zeichneSeite() {
 
   const f = leeren($('fuss'));
   const k = S.katalog;
+  if (S.einreichen && (S.einreichen.url || S.einreichen.text)) {
+    f.append(h('button', { class: 'knopf breit', style: { marginBottom: '10px' }, onclick: zeigeEinreichen }, '✎ Eigene Mod einreichen'));
+  }
   f.append(
     h('div', {}, k.quelle === 'online' ? `Katalog online · ${datum(k.aktualisiert)}` : k.quelle === 'cache' ? 'Katalog: gespeicherte Fassung' : 'Kein Katalog'),
     h('div', {}, h('a', { onclick: async () => { setzeZustand(await ruf(awd.katalogLaden())); toast('Katalog neu geladen.'); } }, 'Neu laden'), ' · ', h('a', { onclick: () => awd.linkOeffnen(S.app.repoUrl) }, S.app.repo)),
@@ -382,8 +390,39 @@ function ansichtAdmin() {
 
   if (!a.eingerichtet) return [kopf, adminEinrichten()];
   if (!a.angemeldet) return [kopf, adminAnmelden()];
-  const tabs = h('div', { class: 'tabs' }, [['upload', 'Mod hochladen'], ['verwalten', 'Mods verwalten'], ['spiele', 'Spiele']].map(([k, t]) => h('button', { class: ui.adminTab === k ? 'aktiv' : '', onclick: () => { ui.adminTab = k; zeichne(); } }, t)));
-  return [kopf, tabs, ui.adminTab === 'upload' ? adminUpload() : ui.adminTab === 'verwalten' ? adminVerwalten() : adminSpiele()];
+  const tabs = h('div', { class: 'tabs' }, [['upload', 'Mod hochladen'], ['verwalten', 'Mods verwalten'], ['spiele', 'Spiele'], ['einreichen', 'Einreichen']].map(([k, t]) => h('button', { class: ui.adminTab === k ? 'aktiv' : '', onclick: () => { ui.adminTab = k; zeichne(); } }, t)));
+  const inhalt = ui.adminTab === 'upload' ? adminUpload() : ui.adminTab === 'verwalten' ? adminVerwalten() : ui.adminTab === 'einreichen' ? adminEinreichen2() : adminSpiele();
+  return [kopf, tabs, inhalt];
+}
+
+// Admin stellt ein, wohin Nutzer ihre selbst gebauten Mods schicken können.
+function adminEinreichen2() {
+  const e = S.einreichen || {};
+  const d = { url: e.url || '', text: e.text || '' };
+  return h('div', { class: 'panel' },
+    h('h2', {}, 'Mod einreichen – Einstellung'),
+    h('p', {}, 'Nutzer können (noch) nicht selbst hochladen. Hier legst du fest, wohin sie ihre selbst gebaute Mod schicken, damit du sie prüfst und dann hochlädst. Trägst du nichts ein, sehen Nutzer keinen Einreichen-Knopf.'),
+    h('div', { class: 'infobox' }, 'Tipp: Ein GitHub-Issue-Link, ein Formular oder ein Discord-Einladungslink. Prüfe jede eingereichte Datei, bevor du sie veröffentlichst – lade nichts ungeprüft hoch.'),
+    h('div', { class: 'formular', style: { gridTemplateColumns: '1fr' } },
+      feld('Link (https://…)', eingabe(d, 'url', { placeholder: 'https://github.com/GermanClaude/AIs-Wet-Dream-Mods/issues/new' }), { hilfe: 'Leer = Einreichen aus.' }),
+      feld('Kurzer Text für Nutzer', eingabe(d, 'text', { mehrzeilig: true, placeholder: 'z. B. Schick mir deine Mod als ZIP mit einer kurzen Beschreibung. Ich prüfe sie und lade sie hoch.' }))),
+    h('div', { class: 'knopfreihe', style: { marginTop: '14px' } },
+      S.einreichen ? h('button', { class: 'knopf gefahr', onclick: async () => { try { setzeZustand(await ruf(awd.admin.einreichenSetzen(null))); toast('Einreichen ausgeschaltet.'); } catch { /* Meldung */ } } }, 'Ausschalten') : null,
+      h('button', { class: 'knopf haupt-k', onclick: async () => { try { setzeZustand(await ruf(awd.admin.einreichenSetzen({ url: d.url, text: d.text }))); toast('Gespeichert.', 'gut'); } catch { /* Meldung */ } } }, 'Speichern')));
+}
+
+// Dialog für Nutzer: wie man eine eigene Mod einreicht.
+function zeigeEinreichen() {
+  const e = S.einreichen || {};
+  dialog([
+    h('div', { class: 'dkopf' }, h('h2', {}, 'Eigene Mod einreichen'), h('button', { class: 'mini x', onclick: schliesseDialog }, '✕')),
+    h('div', { class: 'dinhalt' },
+      h('p', { class: 'besch' }, e.text || 'Schick deine selbst gebaute Mod ein. Sie wird geprüft und erst danach für alle hochgeladen.'),
+      h('div', { class: 'infobox' }, 'Deine Mod wird vor der Veröffentlichung geprüft. Nicht jede Einsendung wird hochgeladen.'),
+      h('div', { class: 'knopfreihe', style: { marginTop: '14px' } },
+        h('button', { class: 'knopf', onclick: schliesseDialog }, 'Schließen'),
+        e.url ? h('button', { class: 'knopf haupt-k', onclick: async () => { try { await ruf(awd.einreichenOeffnen()); } catch { /* Meldung */ } } }, 'Zum Einreichen öffnen') : null)),
+  ]);
 }
 
 function adminEinrichten() {
@@ -705,7 +744,8 @@ function zeichne() {
   zeichneBanner();
   const inhalt = leeren($('inhalt'));
   const teile = ui.ansicht === 'spiel' ? ansichtSpiel() : ui.ansicht === 'installiert' ? ansichtInstalliert() : ui.ansicht === 'admin' ? ansichtAdmin() : ansichtEntdecken();
-  inhalt.append(...[].concat(teile).filter(Boolean));
+  // flat(Infinity): Tab-Inhalte dürfen selbst wieder Listen sein (z. B. „Spiele“), sonst landet „[object HTML…]“ im Fenster.
+  inhalt.append(...[].concat(teile).flat(Infinity).filter(Boolean));
 }
 
 (async function start() {

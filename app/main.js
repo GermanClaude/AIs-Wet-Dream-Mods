@@ -17,6 +17,14 @@ app.setName(APP_NAME);
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
+// Öffentliche Version: kein Admin-Bereich. Wird beim Bauen über package.json (awdOeffentlich) gesetzt,
+// zum Testen auch über AWD_OEFFENTLICH=1. In dieser Version wird der Admin gar nicht erst geladen –
+// es gibt im Hintergrund keinen einzigen Admin-Befehl, an den man herankcommt.
+const OEFFENTLICH = (() => {
+  try { if (require('./package.json').awdOeffentlich) return true; } catch { /* egal */ }
+  return process.env.AWD_OEFFENTLICH === '1';
+})();
+
 const config = ladeConfig({ istGepackt: app.isPackaged });
 let fenster = null;
 let katalog;
@@ -53,14 +61,15 @@ function zustand() {
     quelle: installer.z.spielPfade[s.id] ? 'manuell' : (zuordnung[s.id] ? zuordnung[s.id].quelle : null),
     appid: zuordnung[s.id] ? zuordnung[s.id].appid : s.steam,
   }));
-  const adm = admin.status();
+  const adm = admin ? admin.status() : { eingerichtet: false, angemeldet: false, login: null, repo: `${config.owner}/${config.repo}` };
   const mods = katalog.mods({ mitVersteckten: adm.angemeldet });
   const bekannteIds = new Set(sp.map((s) => s.id));
   return {
-    app: { name: APP_NAME, version: app.getVersion(), repo: `${config.owner}/${config.repo}`, repoUrl: config.repoUrl, entwicklung: config.entwicklung, plattform: process.platform },
+    app: { name: APP_NAME, version: app.getVersion(), repo: `${config.owner}/${config.repo}`, repoUrl: config.repoUrl, entwicklung: config.entwicklung, plattform: process.platform, oeffentlich: OEFFENTLICH },
     update: updater ? updater.status : null,
     katalog: { quelle: katalog.quelle, fehler: katalog.fehler, aktualisiert: katalog.daten && katalog.daten.aktualisiert },
     kategorien: KATEGORIEN,
+    einreichen: (katalog.daten && katalog.daten.einreichen) || null,
     spiele: sp,
     mods,
     installiert: installer.installierte(),
@@ -133,6 +142,19 @@ function registriereIpc() {
     return true;
   });
 
+  // Öffnet NUR den vom Admin im Katalog hinterlegten Einreichen-Link (die Oberfläche kann keine eigene Adresse angeben).
+  handle('einreichen:oeffnen', async () => {
+    const e = katalog.daten && katalog.daten.einreichen;
+    if (!e || !e.url) throw new Error('Es ist kein Einreichen-Link hinterlegt.');
+    const u = new URL(String(e.url));
+    if (u.protocol !== 'https:') throw new Error('Link nicht erlaubt');
+    await shell.openExternal(u.toString());
+    return true;
+  });
+
+  // In der öffentlichen Version werden ab hier KEINE Admin-Befehle registriert.
+  if (OEFFENTLICH || !admin) return;
+
   // ---------- Admin ----------
   handle('admin:einrichten', async (daten) => admin.einrichten(daten || {}));
   handle('admin:anmelden', async (passwort) => { const s = await admin.anmelden(passwort); return s; });
@@ -192,6 +214,7 @@ function registriereIpc() {
   handle('admin:spiel-speichern', async (spiel) => { katalog.setze(await admin.speichereSpiel(spiel)); zuordnung = ordneZu(spiele(), erkannt); return zustand(); });
   handle('admin:spiel-loeschen', async (spielId) => { katalog.setze(await admin.loescheSpiel(spielId)); return zustand(); });
   handle('admin:katalog-direkt', async () => { const { katalog: k } = await admin.holeKatalog(); if (k) katalog.setze(k); return zustand(); });
+  handle('admin:einreichen-setzen', async (daten) => { katalog.setze(await admin.setzeEinreichen(daten)); return zustand(); });
 }
 
 function erstelleFenster() {
@@ -215,8 +238,8 @@ app.whenReady().then(async () => {
   fs.mkdirSync(daten, { recursive: true });
   katalog = new Katalog({ config, fetchFn: nutzerFetch, datenOrdner: daten });
   installer = new Installer({ datenOrdner: daten, fetchFn: nutzerFetch, config });
-  admin = new Admin({ config, datenOrdner: daten, fetchFn: adminFetch });
-  updater = new AppUpdater({ app, config, fetchFn: nutzerFetch, beiAenderung: (st) => sende('update', st) });
+  admin = OEFFENTLICH ? null : new Admin({ config, datenOrdner: daten, fetchFn: adminFetch });
+  updater = new AppUpdater({ app, config, fetchFn: nutzerFetch, beiAenderung: (st) => sende('update', st), oeffentlich: OEFFENTLICH });
   registriereIpc();
   erstelleFenster();
   erkenne().catch(() => {});

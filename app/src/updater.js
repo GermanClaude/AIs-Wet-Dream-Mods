@@ -11,12 +11,17 @@ const { vergleicheVersion } = require('./util');
 const PRUEF_ABSTAND_MS = 4 * 60 * 60 * 1000;
 
 class AppUpdater {
-  constructor({ app, config, fetchFn, beiAenderung }) {
+  constructor({ app, config, fetchFn, beiAenderung, oeffentlich = false }) {
     this.app = app;
     this.feed = config.updateFeed || `https://github.com/${config.owner}/${config.repo}/releases/latest/download`;
     this.fetchFn = fetchFn;
     this.beiAenderung = beiAenderung || (() => {});
     this.portable = !!process.env.PORTABLE_EXECUTABLE_FILE;
+    this.oeffentlich = oeffentlich;
+    // Admin-Version und öffentliche Version sind getrennte Kanäle (latest.yml bzw. public.yml), damit sie sich
+    // nicht gegenseitig „aktualisieren“ und jeweils die passende .exe bekommen.
+    this.kanal = oeffentlich ? 'public' : 'latest';
+    this.exeName = (teil) => `AIs-Wet-Dream${oeffentlich ? '-public' : ''}-${teil}.exe`;
     this.status = { zustand: app.isPackaged ? 'bereit-zu-pruefen' : 'entwicklung', version: null, prozent: 0, fehler: null, download: null };
     this.au = null;
   }
@@ -33,7 +38,8 @@ class AppUpdater {
   richteAutoUpdaterEin() {
     const { autoUpdater } = require('electron-updater');
     this.au = autoUpdater;
-    autoUpdater.setFeedURL({ provider: 'generic', url: this.feed });
+    autoUpdater.setFeedURL({ provider: 'generic', url: this.feed, channel: this.kanal });
+    autoUpdater.channel = this.kanal;
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true;
     autoUpdater.logger = null;
@@ -45,9 +51,9 @@ class AppUpdater {
     autoUpdater.on('error', (e) => this.setze({ zustand: 'fehler', fehler: kurz(e) }));
   }
 
-  // Liest die Version aus latest.yml (für die portable Fassung und als Rückfall).
+  // Liest die Version aus dem Kanal-yml (für die portable Fassung und als Rückfall).
   async neuesteVersion() {
-    const r = await this.fetchFn(`${this.feed}/latest.yml?t=${Date.now()}`, { redirect: 'follow', cache: 'no-store' });
+    const r = await this.fetchFn(`${this.feed}/${this.kanal}.yml?t=${Date.now()}`, { redirect: 'follow', cache: 'no-store' });
     if (r.status === 404) return null;
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const m = (await r.text()).match(/^version:\s*['"]?([^'"\s]+)/m);
@@ -65,7 +71,7 @@ class AppUpdater {
     try {
       const v = await this.neuesteVersion();
       if (v && vergleicheVersion(v, this.app.getVersion()) > 0) {
-        this.setze({ zustand: 'manuell', version: v, download: `${this.feed}/${this.portable ? 'AIs-Wet-Dream-portable.exe' : 'AIs-Wet-Dream-Setup.exe'}` });
+        this.setze({ zustand: 'manuell', version: v, download: `${this.feed}/${this.exeName(this.portable ? 'portable' : 'Setup')}` });
       } else this.setze({ zustand: 'aktuell' });
     } catch (e) { this.setze({ zustand: 'fehler', fehler: kurz(e) }); }
     return this.status;
@@ -79,7 +85,7 @@ class AppUpdater {
 
 function kurz(e) {
   const t = String((e && e.message) || e || 'Fehler');
-  if (/404|Cannot find|latest\.yml/i.test(t)) return 'Noch keine App-Version veröffentlicht.';
+  if (/404|Cannot find|latest\.yml|public\.yml|\.yml/i.test(t)) return 'Noch keine App-Version veröffentlicht.';
   if (/ENOTFOUND|ECONN|ERR_INTERNET|ERR_NAME|network/i.test(t)) return 'Keine Internetverbindung.';
   return t.split('\n')[0].slice(0, 160);
 }

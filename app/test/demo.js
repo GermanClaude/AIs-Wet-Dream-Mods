@@ -48,6 +48,7 @@ function steamSpiel(steam, appid, name, ordner, dateien) {
   await lade({ spiel: 'bannerlord', spielName: 'Mount & Blade II: Bannerlord', name: 'Kampagnen-Helfer', version: '2.0.0', kategorie: 'cheat', nurEinzelspieler: true, beschreibung: 'Mehr Einfluss, schnellere Schmiede und Truppen-Erfahrung – nur in der Kampagne.', dateien: [{ pfad: zip(path.join(q, 'Helfer.zip'), { 'KampagnenHelfer/SubModule.xml': '<x/>' }), ziel: '@module' }] });
   await lade({ spiel: 'bellwright', spielName: 'Bellwright', name: 'Ressourcen-Trainer', version: '1.0.0', kategorie: 'cheat', nurEinzelspieler: true, beschreibung: 'Kleiner Trainer zum Starten neben dem Spiel: Ressourcen, Ausdauer, Bau sofort fertig. Nur alleine spielen.', dateien: [{ pfad: (fs.writeFileSync(path.join(q, 'Bellwright-Trainer.exe'), 'MZ'), path.join(q, 'Bellwright-Trainer.exe')), ausfuehren: 'starter' }] });
   await lade({ spiel: 'stardew-valley', spielName: 'Stardew Valley', name: 'Automatisch gießen', version: '1.4.2', kategorie: 'mod', beschreibung: 'Sprinkler-Reichweite verdoppelt und Gießkanne füllt sich am Brunnen von selbst.', dateien: [{ pfad: zip(path.join(q, 'Giessen.zip'), { 'AutoGiessen/manifest.json': '{}' }), ziel: '@mods' }] });
+  await admin.setzeEinreichen({ url: 'https://github.com/GermanClaude/AIs-Wet-Dream-Mods/issues/new', text: 'Schick mir deine selbst gebaute Mod als ZIP. Ich prüfe sie und lade sie hoch.' });
   admin.abmelden();
 
   const env = { ...process.env, ...mock.env, AWD_DATA_DIR: daten, AWD_STEAM_PATH: steam, ELECTRON_DISABLE_SECURITY_WARNINGS: '1' };
@@ -101,9 +102,36 @@ function steamSpiel(steam, appid, name, ordner, dateien) {
   await bild('8c-bild-entfernt');
   await win.click('.dialog button:has-text("Abbrechen")');
   await win.click('.tabs button:has-text("Spiele")');
+  await win.waitForSelector('.panel input[placeholder^="z. B. Bellwright"]');
   await bild('9-admin-spiele');
 
+  await win.click('.tabs button:has-text("Einreichen")');
+  await win.waitForSelector('.panel:has-text("Mod einreichen")');
+  await bild('10-admin-einreichen');
+
+  // Jeder Admin-Tab muss echten Inhalt zeigen – nie „[object HTML…]“ (der frühere Spiele-Bug).
+  for (const [tab, marker] of [['Mod hochladen', 'Neue Mod hochladen'], ['Mods verwalten', 'Zauberer-Menü'], ['Spiele', 'Spiel hinzufügen'], ['Einreichen', 'Mod einreichen – Einstellung']]) {
+    await win.click(`.tabs button:has-text("${tab}")`);
+    await win.waitForSelector(`.panel:has-text("${marker}"), .tabelle`, { timeout: 5000 }).catch(() => {});
+    const txt = await win.textContent('#inhalt');
+    if (txt.includes('[object')) throw new Error(`Tab „${tab}“ zeigt [object …] statt Inhalt`);
+  }
+  console.log('Admin-Tabs: alle rendern sauber (kein [object]).');
+
   await app.close();
+
+  // Zweiter Durchlauf: öffentliche Version – es darf KEINEN Admin-Reiter geben.
+  const app2 = await electron.launch({ executablePath: require('electron'), args: ['--no-sandbox', appDir], env: { ...env, AWD_OEFFENTLICH: '1' } });
+  const w2 = await app2.firstWindow();
+  await w2.setViewportSize({ width: 1320, height: 840 });
+  await w2.waitForSelector('.karte', { timeout: 15000 });
+  const adminSichtbar = await w2.isVisible('#nav button[data-ansicht="admin"]');
+  if (adminSichtbar) throw new Error('Öffentliche Version zeigt trotzdem den Admin-Reiter!');
+  await w2.waitForTimeout(400);
+  await w2.screenshot({ path: path.join(AUS, '11-oeffentlich.png') });
+  console.log('Öffentliche Version: kein Admin-Reiter. OK');
+  await app2.close();
+
   await mock.stop();
   fs.rmSync(tmp, { recursive: true, force: true });
 })().catch((e) => { console.error(e); process.exit(1); });

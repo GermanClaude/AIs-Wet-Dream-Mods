@@ -22,6 +22,25 @@ Nutzer ◀──liest katalog.json, lädt Dateien, prüft SHA-256, installiert�
   GitHub. Programme (.exe) landen im App-Ordner, nicht im Spiel, und starten nur nach Klick.
 - **Spiele-Erkennung:** Steam (alle Bibliotheken), Epic und GOG. Sonst den Spielordner von Hand wählen.
 
+## Zwei Versionen
+
+Beim Bauen entstehen zwei Fassungen derselben App:
+
+- **Öffentliche Version** (`AIs-Wet-Dream-public-Setup.exe` / `-public-portable.exe`): Für Spieler. Kein Admin-Bereich –
+  weder sichtbar noch im Hintergrund. Man kann nur Mods ansehen, installieren und (falls eingerichtet) eigene Mods
+  einreichen. **Diese gibst du weiter.**
+- **Admin-Version** (`AIs-Wet-Dream-Setup.exe` / `-portable.exe`): Für dich. Mit Admin-Bereich zum Hochladen.
+
+Beide aktualisieren sich getrennt (eigene Update-Kanäle `latest` und `public`), damit deine Admin-Version nie an die
+Spieler geht.
+
+## Mod einreichen (Nutzer schicken dir Mods)
+
+Nutzer können (noch) nicht selbst hochladen – das bleibt bei dir. Du kannst aber einen Einreichweg öffnen:
+Admin → Tab **Einreichen** → Link (z. B. ein GitHub-Issue oder Discord) und einen kurzen Text eintragen. Dann sehen alle
+(auch die öffentliche Version) unten den Knopf **„Eigene Mod einreichen“**. Du prüfst jede Einsendung und lädst sie dann
+selbst hoch – oder eben nicht. Lade nie etwas ungeprüft hoch.
+
 ## Admin einrichten (einmalig)
 
 1. Auf GitHub das Repo **`AIs-Wet-Dream-Mods`** anlegen – **öffentlich** (sonst können andere nichts laden), leer reicht.
@@ -128,10 +147,12 @@ erzeugen (Dateien als Release-Assets hochladen, dann den Eintrag ergänzen).
 ```bash
 cd app
 npm install
-npm test                                  # 27 End-to-End-Tests gegen einen nachgebauten GitHub-Server
+npm test                                  # 28 End-to-End-Tests gegen einen nachgebauten GitHub-Server
 npm start                                 # App starten (echter Katalog)
 node test/mock-github.js                  # Test-Server; die ausgegebenen AWD_*-Variablen setzen, dann npm start
-npm run dist:win                          # Windows-Installer + portable .exe nach dist/
+npm run dist:win                          # Admin-Version (Windows-Installer + portable) nach dist/
+npm run dist:win-oeffentlich              # Öffentliche Version (ohne Admin) nach dist/
+AWD_OEFFENTLICH=1 npm start                # öffentliche Version zum Testen starten
 ```
 
 Die `AWD_*`-Umgebungsvariablen wirken nur in der Entwickler-Fassung, nie in der gepackten .exe.

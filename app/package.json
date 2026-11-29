@@ -2,7 +2,7 @@
   "name": "ais-wet-dream",
   "productName": "AIs Wet Dream",
   "version": "0.2.0",
-  "description": "AIs Wet Dream – Mod-Manager: Mods, Cheat-Menüs (nur Einzelspieler) und Erweiterungen für viele Spiele, mit einem Klick installieren.",
+  "description": "AIs Wet Dream – Mod-Manager: Mods, Cheat-Menüs, Kosmetik und Erweiterungen für viele Spiele, mit einem Klick installieren.",
   "main": "main.js",
   "private": true,
   "license": "SEE LICENSE IN ../LICENSE",
@@ -10,7 +10,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/run-all.js",
-    "dist:win": "electron-builder --win portable nsis --x64 --publish never",
+    "dist:win": "electron-builder --win nsis portable --x64 --publish never",
+    "dist:win-oeffentlich": "electron-builder --win nsis portable --x64 --publish never -c.extraMetadata.awdOeffentlich=true -c.appId=io.github.germanclaude.aiswetdream.public -c.publish.channel=public -c.nsis.artifactName=AIs-Wet-Dream-public-Setup.${ext} -c.portable.artifactName=AIs-Wet-Dream-public-portable.${ext}",
     "dist:linux": "electron-builder --linux AppImage --x64 --publish never"
   },
   "dependencies": {
@@ -76,14 +77,13 @@
       "category": "Game",
       "artifactName": "AIs-Wet-Dream-linux.${ext}"
     },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "GermanClaude",
-        "repo": "AIs-Wet-Dream-Mods",
-        "releaseType": "release"
-      }
-    ]
+    "publish": {
+      "provider": "github",
+      "owner": "GermanClaude",
+      "repo": "AIs-Wet-Dream-Mods",
+      "releaseType": "release",
+      "channel": "latest"
+    }
   },
   "repository": {
     "type": "git",

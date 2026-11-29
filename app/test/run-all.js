@@ -247,6 +247,16 @@ function schnappschuss(ordner) {
     await wirft(() => fremd.setzeVersteckt('hogwarts-legacy/ue4ss', true), /HTTP 403/);
   });
 
+  await test('Einreichen: nur https, speichern, auslesen, ausschalten', async () => {
+    await wirft(() => admin.setzeEinreichen({ url: 'http://unsicher.example' }), /https/);
+    await wirft(() => admin.setzeEinreichen({ url: 'kein-link' }), /gültige Adresse/);
+    let k = await admin.setzeEinreichen({ url: 'https://github.com/GermanClaude/AIs-Wet-Dream-Mods/issues/new', text: 'Schick mir deine ZIP.' });
+    assert.equal(k.einreichen.url, 'https://github.com/GermanClaude/AIs-Wet-Dream-Mods/issues/new');
+    assert.equal(k.einreichen.text, 'Schick mir deine ZIP.');
+    k = await admin.setzeEinreichen(null);
+    assert.equal(k.einreichen, null);
+  });
+
   console.log('\nApp-Update:');
   await test('Updater: keine Version → Hinweis, neuere Version → Download-Knopf, gleiche → aktuell', async () => {
     const { AppUpdater } = require('../src/updater');
@@ -260,6 +270,9 @@ function schnappschuss(ordner) {
     assert.equal(u.status.zustand, 'manuell');
     assert.equal(u.status.version, '0.3.0');
     assert.match(u.status.download, /AIs-Wet-Dream-portable\.exe$/);
+    const up = new AppUpdater({ app: appFake, config, fetchFn, oeffentlich: true });
+    assert.equal(up.kanal, 'public');
+    assert.equal(up.exeName('Setup'), 'AIs-Wet-Dream-public-Setup.exe');
     mock.zustand.appVersion = '0.2.0';
     u.status.zustand = 'aktuell';
     await u.pruefe();

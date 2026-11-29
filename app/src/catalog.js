@@ -17,7 +17,7 @@ const KATEGORIEN = {
 };
 
 function leererKatalog() {
-  return { format: KATALOG_FORMAT, name: 'AIs Wet Dream', aktualisiert: new Date().toISOString(), manager: null, spiele: [], mods: [] };
+  return { format: KATALOG_FORMAT, name: 'AIs Wet Dream', aktualisiert: new Date().toISOString(), einreichen: null, spiele: [], mods: [] };
 }
 
 // Prüft einen Mod-Eintrag. Gibt eine Liste mit Fehlern zurück (leer = in Ordnung).

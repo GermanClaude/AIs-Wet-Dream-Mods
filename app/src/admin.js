@@ -285,6 +285,21 @@ class Admin {
     return k;
   }
 
+  // Legt fest, wohin Nutzer ihre selbst gebauten Mods schicken können (Link + kurzer Text). null = aus.
+  async setzeEinreichen(daten) {
+    let eintrag = null;
+    if (daten && (daten.url || daten.text)) {
+      const url = String(daten.url || '').trim();
+      if (url) {
+        let u;
+        try { u = new URL(url); } catch { throw new Error('Der Einreichen-Link ist keine gültige Adresse.'); }
+        if (u.protocol !== 'https:') throw new Error('Der Einreichen-Link muss mit https:// beginnen.');
+      }
+      eintrag = { url: url || null, text: String(daten.text || '').trim().slice(0, 400) || null };
+    }
+    return this.aendereKatalog('Einreichen-Einstellung geändert', (k) => { k.einreichen = eintrag; });
+  }
+
   async setzeVersteckt(modId, versteckt) {
     return this.aendereKatalog(`${versteckt ? 'Versteckt' : 'Sichtbar'}: ${modId}`, (k) => {
       const m = k.mods.find((x) => x.id === modId);

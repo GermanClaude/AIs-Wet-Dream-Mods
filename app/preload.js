@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('awd', {
   modStarten: rufe('mod:starten'),
   werkzeugOrdner: rufe('mod:werkzeugordner'),
   linkOeffnen: rufe('link:oeffnen'),
+  einreichenOeffnen: rufe('einreichen:oeffnen'),
   updatePruefen: rufe('update:pruefen'),
   updateInstallieren: rufe('update:installieren'),
   beiUpdate: (fn) => { const h = (_e, d) => fn(d); ipcRenderer.on('update', h); return () => ipcRenderer.removeListener('update', h); },
@@ -34,6 +35,7 @@ contextBridge.exposeInMainWorld('awd', {
     spielSpeichern: rufe('admin:spiel-speichern'),
     spielLoeschen: rufe('admin:spiel-loeschen'),
     katalogDirekt: rufe('admin:katalog-direkt'),
+    einreichenSetzen: rufe('admin:einreichen-setzen'),
   },
   beiFortschritt: (fn) => { const h = (_e, d) => fn(d); ipcRenderer.on('fortschritt', h); return () => ipcRenderer.removeListener('fortschritt', h); },
 });
