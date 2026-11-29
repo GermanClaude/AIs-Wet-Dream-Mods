@@ -201,3 +201,21 @@ dahinter bjustincobb Tag 6.
 ### Offen
 - **Live noch nicht getestet** (Spiel lief beim Einspielen; Nutzer beendet und startet selbst).
   Beim ersten Start prüfen: Reiter, Verschieben, Größe, Umlaute, Erz-Treffer.
+
+
+## 1.5.29 - Putzen & Waschen zuverlaessig
+
+- Neuer Knopf ALLES PUTZEN (Schiff + Lander); Einzelknoepfe bleiben.
+- Schiff: Reinigungs-Maske deck.clean hat 4 Kanaele K1 = {wash:0, paint:1, foam:2, wet:3}.
+  stamp(at, radius, kanal, menge) setzt einen Kreis; mit f.min als Mittelpunkt und Radius 1e5
+  ist das das ganze Schiff -> Kanal 0 (gewaschen) und 1 (restauriert) voll, dirty=true,
+  dirt.measureAll() + measureT=0, danach cleaning.persist().
+- Wichtig: persist() macht clean.save() -> host.store(...) + tellCells(); dadurch verteilt der
+  Host den neuen Zustand im Koop an die Crew (als Gast verweigert das Spiel persist()).
+- Deck noch nicht eingelesen: putzLauf ruft cleaning.read() (bake der Maske) und versucht es
+  nach 1,2 s erneut (bis 3x) - der Knopf laedt das Schiff also selbst nach.
+- Lander: alle Teile mask.wipe(i), dann measure() -> checkWhole() (setzt whole + host.whole(),
+  gibt die Wasch-Boni) -> host.buff(cleanParts(), true) -> persist().
+- Neue Zeile Lage pruefen: Schiff-Deck geladen / Lander bereit + Host/Gast.
+- Patch 94524 Bytes, sha256 f9ce5ba5..., app.asar 620.606.647 Bytes, Katalog-Commit 0c29e5d,
+  Manager-Zustand 1.5.29. Live noch nicht getestet (Spiel lief).
