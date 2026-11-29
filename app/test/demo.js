@@ -48,6 +48,7 @@ function steamSpiel(steam, appid, name, ordner, dateien) {
   await lade({ spiel: 'bannerlord', spielName: 'Mount & Blade II: Bannerlord', name: 'Kampagnen-Helfer', version: '2.0.0', kategorie: 'cheat', nurEinzelspieler: true, beschreibung: 'Mehr Einfluss, schnellere Schmiede und Truppen-Erfahrung – nur in der Kampagne.', dateien: [{ pfad: zip(path.join(q, 'Helfer.zip'), { 'KampagnenHelfer/SubModule.xml': '<x/>' }), ziel: '@module' }] });
   await lade({ spiel: 'bellwright', spielName: 'Bellwright', name: 'Ressourcen-Trainer', version: '1.0.0', kategorie: 'cheat', nurEinzelspieler: true, beschreibung: 'Kleiner Trainer zum Starten neben dem Spiel: Ressourcen, Ausdauer, Bau sofort fertig. Nur alleine spielen.', dateien: [{ pfad: (fs.writeFileSync(path.join(q, 'Bellwright-Trainer.exe'), 'MZ'), path.join(q, 'Bellwright-Trainer.exe')), ausfuehren: 'starter' }] });
   await lade({ spiel: 'stardew-valley', spielName: 'Stardew Valley', name: 'Automatisch gießen', version: '1.4.2', kategorie: 'mod', beschreibung: 'Sprinkler-Reichweite verdoppelt und Gießkanne füllt sich am Brunnen von selbst.', dateien: [{ pfad: zip(path.join(q, 'Giessen.zip'), { 'AutoGiessen/manifest.json': '{}' }), ziel: '@mods' }] });
+  await admin.setzeSpielBild(require('../src/games').spieleZusammenfuehren([]).find((x) => x.id === 'hogwarts-legacy'), path.join(__dirname, '..', 'build', 'icon.png'));
   await admin.setzeEinreichen({ url: 'https://github.com/GermanClaude/AIs-Wet-Dream-Mods/issues/new', text: 'Schick mir deine selbst gebaute Mod als ZIP. Ich prüfe sie und lade sie hoch.' });
   admin.abmelden();
 
@@ -104,6 +105,11 @@ function steamSpiel(steam, appid, name, ordner, dateien) {
   await win.click('.tabs button:has-text("Spiele")');
   await win.waitForSelector('.panel input[placeholder^="z. B. Bellwright"]');
   await bild('9-admin-spiele');
+
+  await win.click('tr:has-text("Hogwarts Legacy") button:has-text("Bild ändern")');
+  await win.waitForSelector('.dialog:has-text("Profilbild")');
+  await bild('9b-spiel-bild');
+  await win.click('.dialog button:has-text("Schließen")');
 
   await win.click('.tabs button:has-text("Einreichen")');
   await win.waitForSelector('.panel:has-text("Mod einreichen")');

@@ -349,10 +349,43 @@ class Admin {
       if (/(^|[\\/])\.\.([\\/]|$)/.test(rel) || /^([a-zA-Z]:|[\\/])/.test(rel)) throw new Error(`Ziel „${name}“ muss ein relativer Pfad im Spielordner sein.`);
     }
     delete s.eingebaut;
+    delete s.pfad; delete s.quelle; delete s.appid; // Laufzeit-Felder gehören nicht in den Katalog
     return this.aendereKatalog(`Spiel: ${s.name}`, (k) => {
+      const alt = k.spiele.find((x) => x.id === s.id);
+      if (s.bild === undefined && alt && alt.bild) s.bild = alt.bild; // vorhandenes Profilbild behalten
       k.spiele = k.spiele.filter((x) => x.id !== s.id);
       k.spiele.push(s);
     });
+  }
+
+  // Ein gemeinsames (verstecktes) Release nur für Bilder, die zu keiner Mod gehören (z. B. Spiel-Profilbilder).
+  async assetRelease() {
+    const { owner, repo, branch } = this.config;
+    const tag = 'app-assets';
+    try { return await this.gh('GET', `/repos/${owner}/${repo}/releases/tags/${tag}`); } catch (e) { if (e.status !== 404) throw e; }
+    const { katalog } = await this.holeKatalog();
+    if (!katalog) await this.aendereKatalog('Katalog angelegt', () => {});
+    try {
+      return await this.gh('POST', `/repos/${owner}/${repo}/releases`, { body: { tag_name: tag, target_commitish: branch, name: 'App-Dateien (Bilder)', body: 'Bilder für AIs Wet Dream (Spiel-Profilbilder u. Ä.).', draft: false, prerelease: true, make_latest: 'false' } });
+    } catch (e) {
+      if (e.status === 422) return this.gh('GET', `/repos/${owner}/${repo}/releases/tags/${tag}`); // Rennen: wurde parallel angelegt
+      throw e;
+    }
+  }
+
+  // Profilbild eines Spiels setzen (bildPfad) oder entfernen (null). spiel = vollständiges Spiel-Objekt aus der App.
+  async setzeSpielBild(spiel, bildPfad) {
+    const altesBild = spiel && spiel.bild ? spiel.bild : null;
+    let neu = null;
+    if (bildPfad) {
+      if (!fs.existsSync(bildPfad)) throw new Error('Bilddatei nicht gefunden.');
+      const release = await this.assetRelease();
+      const a = await this.ladeAssetHoch(release.id, bildPfad, `spiel-${slug(spiel.id || spiel.name)}-${Date.now()}-${assetName(bildPfad)}`, () => {});
+      neu = a.browser_download_url;
+    }
+    const k = await this.speichereSpiel({ ...spiel, bild: neu });
+    if (altesBild && altesBild !== neu && !k.spiele.some((s) => s.bild === altesBild) && !k.mods.some((m) => m.bild === altesBild)) await this.loescheAssetPerUrl(altesBild);
+    return k;
   }
 
   async loescheSpiel(spielId) {

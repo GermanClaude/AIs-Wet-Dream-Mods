@@ -38,6 +38,13 @@ function kuerzel(name) {
   const w = String(name).replace(/[^A-Za-z0-9ÄÖÜäöü ]/g, ' ').split(/\s+/).filter(Boolean);
   return ((w[0] || '?')[0] + (w[1] ? w[1][0] : (w[0] || '')[1] || '')).toUpperCase();
 }
+// Spiel-Kachel: Profilbild, sonst Anfangsbuchstaben auf eingefärbtem Grund.
+function spielKachel(s, { gross = false } = {}) {
+  const el = h('span', { class: `kachel ${gross ? 'gross' : ''}`, style: { background: farbe(s.name) } });
+  if (s.bild) el.append(h('img', { src: s.bild, alt: '', loading: 'lazy', onerror: (e) => { e.target.remove(); el.textContent = kuerzel(s.name); } }));
+  else el.textContent = kuerzel(s.name);
+  return el;
+}
 function groesse(b) {
   const n = Number(b) || 0;
   if (n < 1024) return `${n} B`;
@@ -137,7 +144,7 @@ function zeichneSeite() {
     .sort((a, b) => (!!b.s.pfad - !!a.s.pfad) || (b.mods - a.mods) || a.s.name.localeCompare(b.s.name, 'de'));
   for (const { s, mods } of sp) {
     liste.append(h('button', { class: `spiel ${ui.spielId === s.id ? 'aktiv' : ''}`, title: s.pfad || 'Nicht gefunden', onclick: () => { ui.spielId = s.id; ui.ansicht = 'spiel'; ui.kategorie = 'alle'; zeichne(); } },
-      h('span', { class: 'kachel', style: { background: farbe(s.name) } }, kuerzel(s.name)),
+      spielKachel(s),
       h('span', { class: 'n' }, s.name, h('small', {}, `${mods} ${mods === 1 ? 'Mod' : 'Mods'}${s.pfad ? ` · ${s.quelle || 'gefunden'}` : ''}`)),
       h('span', { class: `punkt ${s.pfad ? 'an' : ''}` })));
   }
@@ -240,7 +247,7 @@ function ansichtSpiel() {
   const mods = modsFuer(s.id);
   return [
     h('div', { class: 'spielKopf' },
-      h('div', { class: 'kachel', style: { background: farbe(s.name) } }, kuerzel(s.name)),
+      spielKachel(s, { gross: true }),
       h('div', { class: 'info' },
         h('h1', {}, s.name),
         s.pfad ? h('div', { class: 'pfad' }, `${s.quelle === 'manuell' ? 'Von dir gewählt' : `Gefunden über ${s.quelle}`}: ${s.pfad}`) : h('div', { class: 'hinweis' }, 'Nicht gefunden – wenn du das Spiel hast, wähle bitte den Spielordner.'),
@@ -626,7 +633,7 @@ function bildWahl({ quelle, name, waehle, entferne }) {
       name ? h('small', {}, name) : null,
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
         h('button', { class: 'knopf', onclick: waehle }, quelle ? 'Bild ändern' : 'Bild wählen'),
-        quelle ? h('button', { class: 'knopf gefahr', onclick: entferne }, 'Bild entfernen') : null)));
+        quelle && entferne ? h('button', { class: 'knopf gefahr', onclick: entferne }, 'Bild entfernen') : null)));
 }
 
 function bearbeiteMod(m) {
@@ -713,13 +720,31 @@ function adminSpiele() {
     h('table', { class: 'tabelle' },
       h('thead', {}, h('tr', {}, h('th', {}, 'Spiel'), h('th', {}, 'Herkunft'), h('th', {}, 'Mods'), h('th', {}, ''))),
       h('tbody', {}, S.spiele.map((s) => h('tr', {},
-        h('td', {}, h('b', {}, s.name), h('div', { class: 'pfad' }, s.pfad || 'nicht installiert')),
+        h('td', {}, h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, spielKachel(s), h('div', {}, h('b', {}, s.name), h('div', { class: 'pfad' }, s.pfad || 'nicht installiert')))),
         h('td', {}, s.eingebaut ? 'eingebaut' : 'Katalog'),
         h('td', {}, String(S.mods.filter((m) => m.spiel === s.id).length)),
         h('td', { class: 'r' },
+          h('button', { class: 'knopf', style: { marginRight: '6px' }, onclick: () => setzeSpielBild(s) }, s.bild ? 'Bild ändern' : 'Bild'),
           h('button', { class: 'knopf', style: { marginRight: '6px' }, onclick: () => ladeInsFormular(s) }, 'Bearbeiten'),
           !s.eingebaut ? h('button', { class: 'knopf gefahr', onclick: async () => { try { setzeZustand(await ruf(awd.admin.spielLoeschen(s.id))); } catch { /* Meldung */ } } }, 'Entfernen') : null))))),
   ];
+}
+
+// Profilbild eines Spiels wählen/ändern/entfernen.
+async function setzeSpielBild(s) {
+  const spiel = { id: s.id, name: s.name, steam: s.steam, ordner: s.ordner, exe: s.exe, ziele: s.ziele, hinweis: s.hinweis, epicNamen: s.epicNamen, gogNamen: s.gogNamen, bild: s.bild || null };
+  const aktion = async (bildId) => { try { setzeZustand(await ruf(awd.admin.spielBildSetzen(spiel, bildId))); toast(bildId ? 'Profilbild gesetzt.' : 'Profilbild entfernt.', 'gut'); schliesseDialog(); } catch { /* Meldung */ } };
+  dialog([
+    h('div', { class: 'dkopf' }, h('h2', {}, `Profilbild: ${s.name}`), h('button', { class: 'mini x', onclick: schliesseDialog }, '✕')),
+    h('div', { class: 'dinhalt' },
+      h('p', { class: 'besch' }, 'Ein Bild macht das Spiel in der Liste leichter erkennbar. Quer (ca. 16:9) oder quadratisch passt am besten. PNG, JPG oder WEBP bis 10 MB.'),
+      bildWahl({
+        quelle: s.bild, name: s.bild ? 'aktuelles Bild' : null,
+        waehle: async () => { const x = await ruf(awd.admin.dateienWaehlen('bild')); if (x[0]) await aktion(x[0].id); },
+        entferne: s.bild ? () => aktion(null) : null,
+      }),
+      h('div', { class: 'knopfreihe', style: { marginTop: '14px' } }, h('button', { class: 'knopf', onclick: schliesseDialog }, 'Schließen'))),
+  ]);
 }
 
 // ---------- App-Update ----------

@@ -269,6 +269,22 @@ function schnappschuss(ordner) {
     assert.equal(k.einreichen, null);
   });
 
+  await test('Spiel-Profilbild: setzen (eigenes Asset-Release), behalten beim Bearbeiten, entfernen', async () => {
+    const png = path.join(quellen, 'spiel.png'); fs.writeFileSync(png, 'SPIELBILD');
+    const bannerlord = spieleZusammenfuehren(katalog.daten.spiele).find((x) => x.id === 'bannerlord');
+    let k = await admin.setzeSpielBild(bannerlord, png);
+    const url = k.spiele.find((s) => s.id === 'bannerlord').bild;
+    assert.match(url, /spiel-bannerlord-/);
+    assert.equal(await (await fetch(url)).text(), 'SPIELBILD');
+    // Beim normalen Bearbeiten (ohne bild) bleibt das Profilbild erhalten
+    k = await admin.speichereSpiel({ id: 'bannerlord', name: 'Mount & Blade II: Bannerlord', steam: 261550, ordner: ['Mount & Blade II Bannerlord'], ziele: { module: 'Modules' } });
+    assert.equal(k.spiele.find((s) => s.id === 'bannerlord').bild, url, 'Profilbild muss beim Bearbeiten bleiben');
+    // Entfernen löscht das Asset
+    k = await admin.setzeSpielBild(k.spiele.find((s) => s.id === 'bannerlord'), null);
+    assert.equal(k.spiele.find((s) => s.id === 'bannerlord').bild, null);
+    assert.equal((await fetch(url)).status, 404);
+  });
+
   console.log('\nApp-Update:');
   await test('Updater: keine Version → Hinweis, neuere Version → Download-Knopf, gleiche → aktuell', async () => {
     const { AppUpdater } = require('../src/updater');

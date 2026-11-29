@@ -147,7 +147,7 @@ erzeugen (Dateien als Release-Assets hochladen, dann den Eintrag ergänzen).
 ```bash
 cd app
 npm install
-npm test                                  # 29 End-to-End-Tests gegen einen nachgebauten GitHub-Server
+npm test                                  # 30 End-to-End-Tests gegen einen nachgebauten GitHub-Server
 npm start                                 # App starten (echter Katalog)
 node test/mock-github.js                  # Test-Server; die ausgegebenen AWD_*-Variablen setzen, dann npm start
 npm run dist:win                          # Admin-Version (Windows-Installer + portable) nach dist/

@@ -212,6 +212,13 @@ function registriereIpc() {
     return zustand();
   });
   handle('admin:spiel-speichern', async (spiel) => { katalog.setze(await admin.speichereSpiel(spiel)); zuordnung = ordneZu(spiele(), erkannt); return zustand(); });
+  handle('admin:spiel-bild-setzen', async (spiel, bildId) => {
+    let p = null;
+    if (bildId) { p = gewaehlteDateien.get(bildId); if (!p) throw new Error('Bild bitte neu auswählen.'); }
+    katalog.setze(await admin.setzeSpielBild(spiel, p));
+    zuordnung = ordneZu(spiele(), erkannt);
+    return zustand();
+  });
   handle('admin:spiel-loeschen', async (spielId) => { katalog.setze(await admin.loescheSpiel(spielId)); return zustand(); });
   handle('admin:katalog-direkt', async () => { const { katalog: k } = await admin.holeKatalog(); if (k) katalog.setze(k); return zustand(); });
   handle('admin:einreichen-setzen', async (daten) => { katalog.setze(await admin.setzeEinreichen(daten)); return zustand(); });

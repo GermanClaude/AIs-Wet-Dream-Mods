@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('awd', {
     bearbeiten: rufe('admin:bearbeiten'),
     loeschen: rufe('admin:loeschen'),
     spielSpeichern: rufe('admin:spiel-speichern'),
+    spielBildSetzen: rufe('admin:spiel-bild-setzen'),
     spielLoeschen: rufe('admin:spiel-loeschen'),
     katalogDirekt: rufe('admin:katalog-direkt'),
     einreichenSetzen: rufe('admin:einreichen-setzen'),
