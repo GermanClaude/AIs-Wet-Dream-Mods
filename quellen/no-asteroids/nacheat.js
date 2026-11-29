@@ -11,7 +11,7 @@
   globalThis.__naCheatLoaded = true;
 
   var KEY = 'na-cheat-v1';
-  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, free: false, inf: false, infAmount: 100000000, blockAch: true };
+  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, luft: false, free: false, inf: false, infAmount: 100000000, blockAch: true };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
@@ -28,7 +28,7 @@
   }
   function active() { var g = game(); return !!(g && g.state && !online(g)); }
   function anyCheatOn() {
-    if (S.free || S.inf || S.sprayTurbo) return true;
+    if (S.free || S.inf || S.sprayTurbo || S.luft) return true;
     for (var k in S.pct) if (S.pct[k]) return true;
     for (var dn in S.drohnen) if (S.drohnen[dn] > 0) return true;
     for (var b in S.blast) if (S.blast[b] && (S.blast[b].r > 1 || S.blast[b].p > 1)) return true;
@@ -162,6 +162,13 @@
       ]),
       el('label', { class: 'tg' }, [inf, el('span', { text: 'Unendlich Geld (Kontostand bleibt bei ' + fmt(S.infAmount) + ')' })]),
       el('label', { class: 'tg' }, [free, el('span', { text: 'Gratis kaufen (Geld wird beim Kaufen nicht abgezogen)' })])
+    ]));
+
+    // Ueberleben
+    var luft = el('input', { type: 'checkbox' }); luft.checked = !!S.luft;
+    luft.addEventListener('change', function () { S.luft = luft.checked; if (S.luft) used = true; save(); });
+    panel.appendChild(section('leben', 'Überleben', [
+      el('label', { class: 'tg' }, [luft, el('span', { text: 'Unendlich Sauerstoff (Luft bleibt immer voll, kein Blackout)' })])
     ]));
 
     // Metallpreise
@@ -385,6 +392,20 @@
     }).catch(function () {});
     return null;
   }
+
+  // ---- Unendlich Sauerstoff: Luft voll halten + eingebauter Schalter „kein Blackout“ ----
+  var luftRun = null, luftVorher = false;
+  function luftHalten() {
+    var g = game(), r = g && g.run;
+    var an = !!(S.luft && r && active());
+    if (luftRun && (luftRun !== r || !an)) { try { luftRun.noBlackout = luftVorher; } catch (e) {} luftRun = null; }
+    if (!an) return;
+    if (luftRun !== r) { luftVorher = !!r.noBlackout; luftRun = r; }
+    r.noBlackout = true;
+    if (typeof r.airMax === 'number' && r.air < r.airMax) r.air = r.airMax;
+    used = true;
+  }
+  (function schleife() { try { luftHalten(); } catch (e) {} requestAnimationFrame(schleife); })();
 
   // ---- laufende Arbeit: Geld halten, Erfolge sperren ----
   var lastTick = 0;
