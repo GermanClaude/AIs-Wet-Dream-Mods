@@ -256,6 +256,7 @@ function ansichtSpiel() {
         s.pfad ? h('button', { class: 'knopf', onclick: async () => { try { await ruf(awd.spielStarten(s.id)); } catch { /* Meldung kam schon */ } } }, '▶ Spiel starten') : null,
         s.pfad ? h('button', { class: 'knopf', onclick: () => awd.ordnerOeffnen(s.id) }, 'Ordner öffnen') : null,
         h('button', { class: 'knopf', onclick: async () => setzeZustand(await ruf(awd.ordnerWaehlen(s.id))) }, s.pfad ? 'Anderen Ordner' : 'Spielordner wählen'),
+        h('button', { class: 'knopf', title: 'Statt des Ordners die .exe des Spiels wählen – der Ordner wird daraus ermittelt.', onclick: async () => setzeZustand(await ruf(awd.exeWaehlen(s.id))) }, 'Über .exe wählen'),
         s.quelle === 'manuell' ? h('button', { class: 'knopf', onclick: async () => setzeZustand(await ruf(awd.ordnerZuruecksetzen(s.id))) }, 'Automatisch') : null)),
     h('div', { class: 'kopf' }, h('div', {}, h('h1', { style: { fontSize: '19px' } }, `Mods für ${s.name}`)), h('div', { class: 'rechts' }, suchfeld())),
     chips(mods),

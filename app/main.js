@@ -112,6 +112,21 @@ function registriereIpc() {
     installer.setzeSpielPfad(spielId, pfad);
     return zustand();
   });
+  // Spiel über seine .exe wählen – der Spielordner ist dann der Ordner, in dem die .exe liegt.
+  handle('spiel:exe-waehlen', async (spielId) => {
+    const sp = spiele().find((s) => s.id === spielId);
+    if (!sp) throw new Error('Unbekanntes Spiel');
+    const r = await dialog.showOpenDialog(fenster, { title: `Spiel-Programm (.exe) von ${sp.name} wählen`, properties: ['openFile'], filters: [{ name: 'Programm', extensions: ['exe'] }, { name: 'Alle Dateien', extensions: ['*'] }] });
+    if (r.canceled || !r.filePaths[0]) return zustand();
+    let ordner = path.dirname(r.filePaths[0]);
+    // Falls die .exe in einem Unterordner liegt (z. B. bin/Win64), bis zum angegebenen exe-Pfad hochgehen.
+    if (sp.exe) {
+      const tiefe = sp.exe.replace(/\\/g, '/').split('/').length - 1;
+      for (let i = 0; i < tiefe; i++) ordner = path.dirname(ordner);
+    }
+    installer.setzeSpielPfad(spielId, ordner);
+    return zustand();
+  });
   handle('spiel:ordner-zuruecksetzen', async (spielId) => { installer.setzeSpielPfad(spielId, null); return zustand(); });
   handle('spiel:ordner-oeffnen', async (spielId) => { const p = pfadFuer(spielId); if (p) await shell.openPath(p); return true; });
   handle('spiel:starten', async (spielId) => {

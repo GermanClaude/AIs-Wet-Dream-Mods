@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('awd', {
   katalogLaden: rufe('katalog:laden'),
   spieleErkennen: rufe('spiele:erkennen'),
   ordnerWaehlen: rufe('spiel:ordner-waehlen'),
+  exeWaehlen: rufe('spiel:exe-waehlen'),
   ordnerZuruecksetzen: rufe('spiel:ordner-zuruecksetzen'),
   ordnerOeffnen: rufe('spiel:ordner-oeffnen'),
   spielStarten: rufe('spiel:starten'),
