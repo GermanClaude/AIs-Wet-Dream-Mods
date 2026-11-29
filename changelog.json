@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.2.6",
+    "datum": "2026-11-29",
+    "eintraege": [
+      {
+        "text": "Mod-Updates werden jetzt deutlich angezeigt: Banner oben, Hinweis am Spiel, und vor dem Spielstart die Frage, ob erst aktualisiert werden soll.",
+        "admin": false
+      }
+    ]
+  },
+  {
     "version": "0.2.5",
     "datum": "2026-11-29",
     "eintraege": [

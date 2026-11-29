@@ -136,6 +136,21 @@ function steamSpiel(steam, appid, name, ordner, dateien) {
   console.log('Update-Übersicht: Pop-up zeigt die Neuerungen.');
   await win.click('.dialog button:has-text("Später")');
 
+  // Mod-Update-Anzeige: Banner + Hinweis am Spiel (mit gefälschtem Update-Zustand).
+  await win.evaluate(() => {
+    S.update = { zustand: 'aktuell' };
+    S.installiert = { 'hogwarts-legacy/zauberer-menue': { name: 'Zauberer-Menü', spiel: 'hogwarts-legacy', version: '1.2.0', dateien: [], ordner: [], backups: [], starter: [], zeit: new Date().toISOString() } };
+    S.updates = [{ id: 'hogwarts-legacy/zauberer-menue', name: 'Zauberer-Menü', alt: '1.2.0', neu: '1.3.0' }];
+    ui.ansicht = 'entdecken'; ui.spielId = null; zeichne();
+  });
+  await win.waitForSelector('#banner:has-text("Mod-Update")');
+  await bild('13-mod-update-banner');
+  await win.click('.spiel:has-text("Hogwarts Legacy")');
+  await win.waitForSelector('.updatezeile');
+  if (!(await win.isVisible('.updatezeile'))) throw new Error('Spiel zeigt keinen Mod-Update-Hinweis');
+  await bild('13b-spiel-update');
+  console.log('Mod-Update-Anzeige: Banner und Spiel-Hinweis sichtbar.');
+
   await app.close();
 
   // Zweiter Durchlauf: öffentliche Version – es darf KEINEN Admin-Reiter geben.

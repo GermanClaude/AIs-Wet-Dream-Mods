@@ -104,6 +104,22 @@ function frage(titel, text, { ja = 'OK', nein = 'Abbrechen', gefahr = false, ext
   });
 }
 
+// Drei Knöpfe: gibt 'a', 'b' oder 'c' zurück.
+function frageDrei(titel, text, { a, b, c }) {
+  return new Promise((resolve) => {
+    const fertig = (w) => { schliesseDialog(); resolve(w); };
+    dialog([
+      h('div', { class: 'dkopf' }, h('h2', {}, titel)),
+      h('div', { class: 'dinhalt' },
+        h('p', { class: 'besch', style: { whiteSpace: 'pre-wrap' } }, text),
+        h('div', { class: 'knopfreihe' },
+          h('button', { class: 'knopf', onclick: () => fertig('c') }, c),
+          h('button', { class: 'knopf', onclick: () => fertig('b') }, b),
+          h('button', { class: 'knopf haupt-k', onclick: () => fertig('a') }, a))),
+    ]);
+  });
+}
+
 // ---------- Fortschritt ----------
 awd.beiFortschritt((f) => {
   const box = $('fortschritt');
@@ -245,15 +261,17 @@ function ansichtSpiel() {
   const s = spielVon(ui.spielId);
   if (!s) { ui.ansicht = 'entdecken'; return ansichtEntdecken(); }
   const mods = modsFuer(s.id);
+  const spielUpdates = updatesFuer(s.id);
   return [
     h('div', { class: 'spielKopf' },
       spielKachel(s, { gross: true }),
       h('div', { class: 'info' },
         h('h1', {}, s.name),
         s.pfad ? h('div', { class: 'pfad' }, `${s.quelle === 'manuell' ? 'Von dir gewählt' : `Gefunden über ${s.quelle}`}: ${s.pfad}`) : h('div', { class: 'hinweis' }, 'Nicht gefunden – wenn du das Spiel hast, wähle bitte den Spielordner.'),
-        s.hinweis ? h('div', { class: 'hinweis' }, `⚠ ${s.hinweis}`) : null),
+        s.hinweis ? h('div', { class: 'hinweis' }, `⚠ ${s.hinweis}`) : null,
+        spielUpdates.length ? h('div', { class: 'updatezeile' }, `↑ ${spielUpdates.length} ${spielUpdates.length === 1 ? 'Mod hat ein Update' : 'Mods haben Updates'}`, h('button', { class: 'knopf gut', onclick: () => alleUpdates(s.id) }, 'Jetzt aktualisieren')) : null),
       h('div', { class: 'aktionen' },
-        s.pfad ? h('button', { class: 'knopf', onclick: async () => { try { await ruf(awd.spielStarten(s.id)); } catch { /* Meldung kam schon */ } } }, '▶ Spiel starten') : null,
+        s.pfad ? h('button', { class: 'knopf', onclick: () => spielStarten(s, spielUpdates) }, '▶ Spiel starten') : null,
         s.pfad ? h('button', { class: 'knopf', onclick: () => awd.ordnerOeffnen(s.id) }, 'Ordner öffnen') : null,
         h('button', { class: 'knopf', onclick: async () => setzeZustand(await ruf(awd.ordnerWaehlen(s.id))) }, s.pfad ? 'Anderen Ordner' : 'Spielordner wählen'),
         h('button', { class: 'knopf', title: 'Statt des Ordners die .exe des Spiels wählen – der Ordner wird daraus ermittelt.', onclick: async () => setzeZustand(await ruf(awd.exeWaehlen(s.id))) }, 'Über .exe wählen'),
@@ -355,8 +373,25 @@ async function installiere(m, { reparieren = false } = {}) {
   } catch { $('fortschritt').hidden = true; }
 }
 
-async function alleUpdates() {
-  for (const u of [...S.updates]) {
+function updatesFuer(spielId) { return S.updates.filter((u) => (S.installiert[u.id] || {}).spiel === spielId); }
+
+// Spiel starten – bei ausstehenden Mod-Updates vorher fragen, ob erst aktualisiert werden soll.
+async function spielStarten(s, spielUpdates) {
+  if (spielUpdates && spielUpdates.length) {
+    const liste = spielUpdates.map((u) => `• ${u.name}: ${u.alt} → ${u.neu}`).join('\n');
+    const antwort = await frageDrei(
+      `${spielUpdates.length} Mod-${spielUpdates.length === 1 ? 'Update' : 'Updates'} verfügbar`,
+      `Für ${s.name} ${spielUpdates.length === 1 ? 'gibt es ein Mod-Update' : 'gibt es Mod-Updates'}:\n\n${liste}\n\nErst aktualisieren, dann starten?`,
+      { a: 'Aktualisieren & starten', b: 'Ohne Update starten', c: 'Abbrechen' });
+    if (antwort === 'c') return;
+    if (antwort === 'a') { await alleUpdates(s.id); }
+  }
+  try { await ruf(awd.spielStarten(s.id)); } catch { /* Meldung kam schon */ }
+}
+
+async function alleUpdates(nurSpielId = null) {
+  const liste = nurSpielId ? updatesFuer(nurSpielId) : [...S.updates];
+  for (const u of liste) {
     const m = S.mods.find((x) => x.id === u.id);
     if (!m) continue;
     try { const r = await ruf(awd.installieren(m.id)); setzeZustand(r.zustand); toast(`${m.name} → ${m.version}`, 'gut'); } catch { $('fortschritt').hidden = true; break; }
@@ -772,6 +807,11 @@ function zeichneBanner() {
   } else if (u.zustand === 'laedt') {
     b.hidden = false; b.className = 'banner info';
     b.append(`Lade Update ${u.version} … ${u.prozent || 0} %`);
+  } else if (S.updates && S.updates.length) {
+    b.hidden = false; b.className = 'banner';
+    b.append(`↑ ${S.updates.length} Mod-${S.updates.length === 1 ? 'Update' : 'Updates'} verfügbar – bitte vor dem Spielen aktualisieren.`,
+      h('button', { class: 'knopf', onclick: () => { ui.ansicht = 'installiert'; ui.spielId = null; zeichne(); } }, 'Ansehen'),
+      h('button', { class: 'knopf gut', onclick: () => alleUpdates() }, 'Alle aktualisieren'));
   } else if (S.katalog.fehler) {
     b.hidden = false; b.className = 'banner';
     b.append(S.katalog.fehler, h('button', { class: 'knopf', onclick: async () => setzeZustand(await ruf(awd.katalogLaden())) }, 'Erneut versuchen'));
