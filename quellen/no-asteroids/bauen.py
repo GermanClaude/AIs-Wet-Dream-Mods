@@ -62,8 +62,10 @@ ALT_HAKEN = [
      'suche': r'\*\(globalThis\.__naMul\?globalThis\.__naMul\(t\):1\)',
      'ersatz': ''},
     {'name': 'Alter Haken Werkzeug', 'regex': True, 'alle': True, 'pflicht': False,
-     'suche': r'([\w$]+)=e=>\{let _d=([\w$]+)\.find\(([\w$]+)=>([\w$]+)\.id===e\);return globalThis\.__naTool\?globalThis\.__naTool\(_d\):_d\}',
-     'ersatz': r'$1=e=>$2.find($3=>$4.id===e)'},
+     # faengt auch die kaputte 1.5.18-Fassung ab (Block-Pfeil direkt vor ?? ergibt
+     # "Unexpected token '?'" - der Anhang ??<fallback> wird mitgenommen und zurueckgegeben)
+     'suche': r'([\w$]+)=e=>\{let _d=([\w$]+)\.find\(([\w$]+)=>([\w$]+)\.id===e\);return globalThis\.__naTool\?globalThis\.__naTool\(_d\):_d\}((?:\?\?[\w$.]+(?:\[[^\]]*\])?)?)',
+     'ersatz': r'$1=e=>$2.find($3=>$4.id===e)$5'},
 ]
 
 spec = {
@@ -112,8 +114,10 @@ spec = {
                 # 1.5.18: Werkzeug-Lookup haengt sich ein - damit lassen sich Reichweite,
                 # Radius und Wucht jedes Werkzeugs (auch Laser/Plasma) zur Laufzeit aendern.
                 {'name': 'Werkzeug-Reichweite', 'regex': True, 'pflicht': True,
-                 'suche': r'([\w$]+)=e=>([\w$]+)\.find\(([\w$]+)=>([\w$]+)\.id===e\)',
-                 'ersatz': r'$1=e=>{let _d=$2.find($3=>$4.id===e);return globalThis.__naTool?globalThis.__naTool(_d):_d}'},
+                 # WICHTIG: der Anhang ??<ersatz> muss mitgefangen werden, sonst steht er
+                 # hinter dem Block-Pfeil und das Spiel bricht mit "Unexpected token '?'" ab.
+                 'suche': r'([\w$]+)=e=>([\w$]+)\.find\(([\w$]+)=>([\w$]+)\.id===e\)((?:\?\?[\w$.]+(?:\[[^\]]*\])?)?)',
+                 'ersatz': r'$1=e=>{let _d=$2.find($3=>$4.id===e)$5;return globalThis.__naTool?globalThis.__naTool(_d):_d}'},
             ],
         },
     ],
