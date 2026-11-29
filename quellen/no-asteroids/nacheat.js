@@ -1,4 +1,7 @@
 /* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
+   1.5.32: Schrift repariert - das Spiel liest index.html als Windows-1252 (das
+   <meta charset="utf-8"> steht erst nach diesem Skript). bauen.py schreibt den
+   Cheat jetzt als reines ASCII (\u00fc statt ü), dadurch stimmen die Umlaute.
    1.5.31: Tasten selbst belegen - jede Aktion auf jede Taste, dazu eine Kombi-Taste,
    die mehrere Aktionen nacheinander ausfuehrt. Neu im Koop: "Alle rauswerfen" (nur
    Host, ueber die echte Kick-Bruecke des Spiels naCoop.kick) und "Alle wieder zulassen".

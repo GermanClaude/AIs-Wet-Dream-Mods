@@ -13,6 +13,24 @@ menue = io.open(os.path.join(BASE, 'nacheat.js'), encoding='utf-8').read()
 if '</script' in menue:
     raise SystemExit('nacheat.js darf kein </script enthalten')
 
+
+def ascii_sicher(t):
+    """Alle Zeichen ausserhalb ASCII als JS-Escape schreiben (\\u00fc statt ü).
+
+    Grund: Der Cheat-Block steht in index.html VOR dem <meta charset="utf-8">
+    (und ist viel laenger als 1024 Byte), darum dekodiert der Browser die Seite
+    als Windows-1252 - Umlaute kamen bisher als "fÃ¼r" an. Reines ASCII im Skript
+    macht die Frage der Kodierung voellig egal; im Spiel steht trotzdem "für".
+    """
+    raus = []
+    for ch in t:
+        o = ord(ch)
+        raus.append(ch if o < 128 else '\\u%04x' % o)
+    return ''.join(raus)
+
+
+menue = ascii_sicher(menue)
+
 variablen = {
     'skills': r'buySkill\(e,t\)\{let n=([\w$]+)\.find\(',
     'toolUps': r'buyToolUp\(e,t\)\{let n=([\w$]+)\.find\(',
