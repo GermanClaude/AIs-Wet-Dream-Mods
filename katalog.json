@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "name": "AIs Wet Dream",
+  "aktualisiert": "2026-11-29T12:02:42.174Z",
+  "einreichen": null,
+  "spiele": [
+    {
+      "id": "can-em-all",
+      "name": "Can 'Em All",
+      "steam": 5133900,
+      "ordner": [
+        "Can 'Em All"
+      ],
+      "exe": "Can 'Em All.exe",
+      "ziele": {
+        "plugins": "BepInEx/plugins",
+        "config": "BepInEx/config"
+      },
+      "hinweis": "Mods brauchen BepInEx 6 (IL2CPP, Build be.793) im Spielordner. Nur Einzelspieler bzw. Koop unter Freunden.",
+      "epicNamen": [],
+      "gogNamen": []
+    }
+  ],
+  "mods": []
+}
