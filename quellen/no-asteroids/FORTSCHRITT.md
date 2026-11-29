@@ -118,3 +118,17 @@ dahinter bjustincobb Tag 6.
 - Knopf "ALLES GEBEN & MERKEN (F4)" als erste Sektion im Menü; Taste F4 im keydown-Handler.
 - Installiert (577.602.098 Bytes), `node --check` OK, Version 1.5.23 im HTML.
   Katalog 1.5.23 (71.345 Bytes, sha256 4f1c55c9…, Commit 0544102), Zustand 1.5.23, gepusht.
+
+## 1.5.24/1.5.25 – Mikro stumm, Rangliste wirklich senden
+- Live-Diagnose im Spiel (Screenshot): `naSteam.boards` = `status,top,post,queue,flush,report,clock`,
+  `status.writes` beim Nutzer **erlaubt**, Konto 76561199382629244.
+- **Ursache "kein Platz nach Neustart"**: `post` legt den Wert in eine Warteschlange des Spiels
+  (`queue`); gesendet wird erst per `flush`. Zusätzlich gehen Steam-Statistiken beim harten
+  Abschießen (taskkill) verloren. Fix 1.5.25: nach `Promise.all(post…)` sofort `b.flush()`.
+  Merkregel: Spiel **normal beenden** (SPIEL BEENDEN), nicht per taskkill.
+- 1.5.24: `micOn()`-Hook `if(globalThis.__naStumm)return!1;` (bauen.py, "Mikro stumm");
+  nacheat.js Schalter "Ich bin für die ganze Runde stumm" (`S.stumm`, in `tick()` gespiegelt,
+  schaltet sofort `voice.talk(false)`).
+- Diagnosezeile im Menü zeigt jetzt Schreibrecht, Konto und Board-Funktionen (`steamLage()`).
+- Installiert (591.918.950 Bytes), `node --check` OK. Katalog 1.5.25 (73.302 Bytes,
+  sha256 c08b8d8c…, Commit 0b254cc), Zustand 1.5.25, gepusht.
