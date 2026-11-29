@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('awd', {
   spielStarten: rufe('spiel:starten'),
   installieren: rufe('mod:installieren'),
   deinstallieren: rufe('mod:deinstallieren'),
+  modsDeaktivieren: rufe('spiel:mods-deaktivieren'),
+  modsAktivieren: rufe('spiel:mods-aktivieren'),
   modStarten: rufe('mod:starten'),
   werkzeugOrdner: rufe('mod:werkzeugordner'),
   linkOeffnen: rufe('link:oeffnen'),

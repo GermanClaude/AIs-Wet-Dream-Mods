@@ -144,6 +144,12 @@ function registriereIpc() {
     return { ...r, zustand: zustand() };
   }));
   handle('mod:deinstallieren', exklusiv(async (modId) => { const r = await installer.deinstalliere({ modId }); return { ...r, zustand: zustand() }; }));
+  handle('spiel:mods-deaktivieren', exklusiv(async (spielId) => { const r = installer.deaktiviereSpiel({ spielId }); return { ...r, zustand: zustand() }; }));
+  handle('spiel:mods-aktivieren', exklusiv(async (spielId) => {
+    const r = await installer.aktiviereSpiel({ katalog, spiele: spiele(), spielId, pfadFuer, beiFortschritt: (f) => sende('fortschritt', f) });
+    sende('fortschritt', null);
+    return { ...r, zustand: zustand() };
+  }));
   handle('mod:starten', async (modId, pfad) => { installer.starte(modId, pfad); return true; });
   handle('mod:werkzeugordner', async (modId) => { const e = installer.installierte()[modId]; if (e && e.werkzeugOrdner && fs.existsSync(e.werkzeugOrdner)) await shell.openPath(e.werkzeugOrdner); return true; });
 

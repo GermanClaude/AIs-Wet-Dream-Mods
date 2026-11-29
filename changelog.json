@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.2.7",
+    "datum": "2026-11-29",
+    "eintraege": [
+      {
+        "text": "Mods pro Spiel deaktivieren/aktivieren: Mit einem Klick auf „Vanilla“ liegen die Mod-Dateien wieder draußen, du kannst normal über Steam/Desktop spielen (z. B. wenn eine Mod das Spiel crashen lässt). „Mods aktivieren“ bringt alles zurück.",
+        "admin": false
+      }
+    ]
+  },
+  {
     "version": "0.2.6",
     "datum": "2026-11-29",
     "eintraege": [

@@ -80,6 +80,21 @@ function steamSpiel(steam, appid, name, ordner, dateien) {
   await win.waitForSelector('.tabelle');
   await bild('5-installiert');
 
+  // Vanilla-Umschaltung: Spiel öffnen, Mods aktiv -> deaktivieren -> wieder aktivieren.
+  await win.click('.spiel:has-text("Hogwarts Legacy")');
+  await win.waitForSelector('.modstatus.an');
+  await bild('5b-mods-aktiv');
+  await win.click('button:has-text("Mods deaktivieren")');
+  await win.waitForSelector('.dialog');
+  await win.click('.dialog button:has-text("Deaktivieren")');
+  await win.waitForSelector('.modstatus.aus');
+  await bild('5c-mods-deaktiviert');
+  if (!(await win.isVisible('button:has-text("Mods aktivieren")'))) throw new Error('Aktivieren-Knopf fehlt nach Deaktivieren');
+  await win.click('button:has-text("Mods aktivieren")');
+  await win.waitForSelector('.modstatus.an', { timeout: 15000 });
+  console.log('Vanilla-Umschaltung: deaktivieren/aktivieren funktioniert in der App.');
+  await win.click('#nav button[data-ansicht="installiert"]');
+
   await win.click('#nav button[data-ansicht="admin"]');
   await win.waitForSelector('input[type=password]');
   await bild('6-admin-login');

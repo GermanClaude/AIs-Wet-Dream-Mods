@@ -65,7 +65,7 @@ class Installer {
     const zuStarten = [];
     for (const m of plan) {
       const vorhanden = this.z.installiert[m.id];
-      if (vorhanden && vorhanden.version === m.version && m.id !== modId) continue;
+      if (vorhanden && !vorhanden.deaktiviert && vorhanden.version === m.version && m.id !== modId) continue;
       if (vorhanden) await this.deinstalliere({ modId: m.id, erzwingen: true });
       const spiel = spiele.find((s) => s.id === m.spiel);
       if (!spiel) throw new Error(`Spiel „${m.spiel}“ ist unbekannt.`);
@@ -203,8 +203,57 @@ class Installer {
     return { probleme };
   }
 
+  // Alle Mods eines Spiels „deaktivieren“: Dateien aus dem Spielordner nehmen, Originale zurücklegen (Vanilla).
+  // Die Mods bleiben gemerkt und lassen sich mit aktiviereSpiel wieder anwenden.
+  // Reihenfolge zum Entfernen: abhängige Mods zuerst, Loader zuletzt (sonst bleiben leere Ordner übrig).
+  entfernReihenfolge(ids) {
+    const menge = new Set(ids);
+    const besucht = new Set();
+    const reihe = [];
+    const besuche = (id) => {
+      if (besucht.has(id)) return;
+      besucht.add(id);
+      for (const dep of (this.z.installiert[id].abhaengigkeiten || [])) if (menge.has(dep)) besuche(dep);
+      reihe.push(id);
+    };
+    ids.forEach(besuche);
+    return reihe.reverse();
+  }
+
+  deaktiviereSpiel({ spielId }) {
+    const ids = this.entfernReihenfolge(Object.keys(this.z.installiert).filter((id) => this.z.installiert[id].spiel === spielId && !this.z.installiert[id].deaktiviert));
+    if (!ids.length) throw new Error('Für dieses Spiel sind keine aktiven Mods installiert.');
+    const probleme = [];
+    for (const id of ids) {
+      const e = this.z.installiert[id];
+      probleme.push(...this.entferneEintrag(e));
+      this.z.installiert[id] = { name: e.name, spiel: e.spiel, version: e.version, kategorie: e.kategorie, abhaengigkeiten: e.abhaengigkeiten || [], deaktiviert: true };
+    }
+    this.speichern();
+    return { probleme, anzahl: ids.length };
+  }
+
+  // Deaktivierte Mods eines Spiels wieder anwenden (aus dem Download-Cache, kein erneuter Download nötig).
+  async aktiviereSpiel({ katalog, spiele, spielId, pfadFuer, beiFortschritt = () => {} }) {
+    const ids = Object.keys(this.z.installiert).filter((id) => this.z.installiert[id].spiel === spielId && this.z.installiert[id].deaktiviert);
+    if (!ids.length) throw new Error('Für dieses Spiel sind keine Mods deaktiviert.');
+    const fehler = [];
+    let anzahl = 0;
+    for (const id of ids) {
+      if (!this.z.installiert[id] || !this.z.installiert[id].deaktiviert) continue; // evtl. schon als Abhängigkeit reaktiviert
+      if (!katalog.mod(id)) { fehler.push(`${this.z.installiert[id].name || id}: nicht mehr im Katalog`); continue; }
+      try { await this.installiere({ katalog, spiele, modId: id, pfadFuer, beiFortschritt }); anzahl++; } catch (e) { fehler.push(`${this.z.installiert[id].name || id}: ${e.message}`); }
+    }
+    this.speichern();
+    return { fehler, anzahl };
+  }
+
+  spielDeaktiviert(spielId) {
+    return Object.values(this.z.installiert).some((e) => e.spiel === spielId && e.deaktiviert);
+  }
+
   updates(katalog) {
-    return Object.entries(this.z.installiert)
+    return Object.entries(this.z.installiert).filter(([, e]) => !e.deaktiviert)
       .map(([id, e]) => ({ id, e, m: katalog.mod(id) }))
       .filter(({ e, m }) => m && vergleicheVersion(m.version, e.version) > 0)
       .map(({ id, e, m }) => ({ id, name: m.name, alt: e.version, neu: m.version }));

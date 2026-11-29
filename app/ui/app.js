@@ -262,6 +262,9 @@ function ansichtSpiel() {
   if (!s) { ui.ansicht = 'entdecken'; return ansichtEntdecken(); }
   const mods = modsFuer(s.id);
   const spielUpdates = updatesFuer(s.id);
+  const eigeneInst = Object.values(S.installiert).filter((e) => e.spiel === s.id);
+  const deaktiviert = eigeneInst.some((e) => e.deaktiviert);
+  const aktiveAnzahl = eigeneInst.filter((e) => !e.deaktiviert).length;
   return [
     h('div', { class: 'spielKopf' },
       spielKachel(s, { gross: true }),
@@ -269,9 +272,13 @@ function ansichtSpiel() {
         h('h1', {}, s.name),
         s.pfad ? h('div', { class: 'pfad' }, `${s.quelle === 'manuell' ? 'Von dir gewählt' : `Gefunden über ${s.quelle}`}: ${s.pfad}`) : h('div', { class: 'hinweis' }, 'Nicht gefunden – wenn du das Spiel hast, wähle bitte den Spielordner.'),
         s.hinweis ? h('div', { class: 'hinweis' }, `⚠ ${s.hinweis}`) : null,
-        spielUpdates.length ? h('div', { class: 'updatezeile' }, `↑ ${spielUpdates.length} ${spielUpdates.length === 1 ? 'Mod hat ein Update' : 'Mods haben Updates'}`, h('button', { class: 'knopf gut', onclick: () => alleUpdates(s.id) }, 'Jetzt aktualisieren')) : null),
+        spielUpdates.length ? h('div', { class: 'updatezeile' }, `↑ ${spielUpdates.length} ${spielUpdates.length === 1 ? 'Mod hat ein Update' : 'Mods haben Updates'}`, h('button', { class: 'knopf gut', onclick: () => alleUpdates(s.id) }, 'Jetzt aktualisieren')) : null,
+        deaktiviert ? h('div', { class: 'modstatus aus' }, '● Mods deaktiviert – das Spiel startet überall (Steam, Desktop, Launcher) als Vanilla.')
+          : (aktiveAnzahl ? h('div', { class: 'modstatus an' }, `● ${aktiveAnzahl} ${aktiveAnzahl === 1 ? 'Mod aktiv' : 'Mods aktiv'} – wirkt bei jedem Start, auch über Steam/Desktop.`) : null)),
       h('div', { class: 'aktionen' },
         s.pfad ? h('button', { class: 'knopf', onclick: () => spielStarten(s, spielUpdates) }, '▶ Spiel starten') : null,
+        deaktiviert ? h('button', { class: 'knopf gut', onclick: () => modsAktivieren(s) }, '↻ Mods aktivieren')
+          : (aktiveAnzahl ? h('button', { class: 'knopf', title: 'Mod-Dateien aus dem Spielordner nehmen, damit du normal über Steam/Desktop als Vanilla spielen kannst. Deine Mods bleiben gemerkt.', onclick: () => modsDeaktivieren(s) }, 'Mods deaktivieren (Vanilla)') : null),
         s.pfad ? h('button', { class: 'knopf', onclick: () => awd.ordnerOeffnen(s.id) }, 'Ordner öffnen') : null,
         h('button', { class: 'knopf', onclick: async () => setzeZustand(await ruf(awd.ordnerWaehlen(s.id))) }, s.pfad ? 'Anderen Ordner' : 'Spielordner wählen'),
         h('button', { class: 'knopf', title: 'Statt des Ordners die .exe des Spiels wählen – der Ordner wird daraus ermittelt.', onclick: async () => setzeZustand(await ruf(awd.exeWaehlen(s.id))) }, 'Über .exe wählen'),
@@ -291,10 +298,10 @@ function ansichtInstalliert() {
     const m = S.mods.find((x) => x.id === id);
     const sp = spielVon(e.spiel);
     const upd = S.updates.find((u) => u.id === id);
-    return h('tr', {},
-      h('td', {}, h('b', {}, e.name), h('div', { class: 'pfad' }, `${e.dateien.length} Dateien · ${datum(e.zeit)}`)),
+    return h('tr', { style: e.deaktiviert ? { opacity: '.6' } : {} },
+      h('td', {}, h('b', {}, e.name), h('div', { class: 'pfad' }, e.deaktiviert ? 'deaktiviert (Vanilla)' : `${(e.dateien || []).length} Dateien · ${datum(e.zeit)}`)),
       h('td', {}, sp ? sp.name : e.spiel),
-      h('td', {}, `v${e.version}`, upd ? h('span', { class: 'marke warn', style: { marginLeft: '8px' } }, `neu: ${upd.neu}`) : null, !m ? h('span', { class: 'marke versteckt', style: { marginLeft: '8px' } }, 'nicht mehr im Katalog') : null),
+      h('td', {}, `v${e.version}`, e.deaktiviert ? h('span', { class: 'marke warn', style: { marginLeft: '8px' } }, 'deaktiviert') : null, upd ? h('span', { class: 'marke warn', style: { marginLeft: '8px' } }, `neu: ${upd.neu}`) : null, !m ? h('span', { class: 'marke versteckt', style: { marginLeft: '8px' } }, 'nicht mehr im Katalog') : null),
       h('td', { class: 'r' },
         ...(e.starter || []).map((p) => h('button', { class: 'knopf', style: { marginRight: '6px' }, onclick: () => starteExe(id, p) }, `▶ ${p.split(/[\\/]/).pop()}`)),
         upd && m ? h('button', { class: 'knopf haupt-k', style: { marginRight: '6px' }, onclick: () => installiere(m) }, 'Update') : null,
@@ -374,6 +381,25 @@ async function installiere(m, { reparieren = false } = {}) {
 }
 
 function updatesFuer(spielId) { return S.updates.filter((u) => (S.installiert[u.id] || {}).spiel === spielId); }
+
+async function modsDeaktivieren(s) {
+  if (!(await frage(`Mods für ${s.name} deaktivieren?`, 'Die Mod-Dateien werden aus dem Spielordner genommen und die Originale zurückgelegt. Du kannst dann normal über Steam oder den Desktop als Vanilla spielen. Deine Mods bleiben gemerkt und lassen sich mit einem Klick wieder aktivieren.', { ja: 'Deaktivieren' }))) return;
+  try {
+    const r = await ruf(awd.modsDeaktivieren(s.id));
+    setzeZustand(r.zustand);
+    toast(`${r.anzahl} ${r.anzahl === 1 ? 'Mod' : 'Mods'} deaktiviert – ${s.name} startet jetzt als Vanilla.`, 'gut');
+  } catch { /* Meldung kam */ }
+}
+
+async function modsAktivieren(s) {
+  if (!s.pfad) { toast('Spielordner fehlt – bitte zuerst wählen.', 'schlecht'); return; }
+  try {
+    const r = await ruf(awd.modsAktivieren(s.id));
+    setzeZustand(r.zustand);
+    if (r.fehler && r.fehler.length) toast(`Teilweise aktiviert. Problem: ${r.fehler[0]}`, 'schlecht');
+    else toast(`${r.anzahl} ${r.anzahl === 1 ? 'Mod' : 'Mods'} wieder aktiv.`, 'gut');
+  } catch { $('fortschritt').hidden = true; }
+}
 
 // Spiel starten – bei ausstehenden Mod-Updates vorher fragen, ob erst aktualisiert werden soll.
 async function spielStarten(s, spielUpdates) {

@@ -207,6 +207,31 @@ function schnappschuss(ordner) {
     assert.equal(Object.keys(installer.installierte()).length, 0);
   });
 
+  await test('Mods deaktivieren/aktivieren: Spielordner wird Vanilla und wieder modifiziert', async () => {
+    // Frisch installieren: Cheat + Loader
+    await installer.installiere({ katalog, spiele, modId: 'hogwarts-legacy/unendlich-ausdauer', pfadFuer });
+    const modDatei = path.join(spielOrdner, 'Phoenix', 'Binaries', 'Win64', 'ue4ss', 'Mods', 'UnendlichAusdauer', 'Scripts', 'main.lua');
+    const proxy = path.join(spielOrdner, 'Phoenix', 'Binaries', 'Win64', 'dwmapi.dll');
+    assert.ok(fs.existsSync(modDatei));
+    assert.equal(fs.readFileSync(proxy, 'utf8'), 'UE4SS-PROXY');
+    // Deaktivieren -> Vanilla (Original-DLL zurück, Mod-Dateien weg), Einträge bleiben gemerkt
+    const d = installer.deaktiviereSpiel({ spielId: 'hogwarts-legacy' });
+    assert.ok(d.anzahl >= 2);
+    assert.ok(!fs.existsSync(modDatei));
+    assert.equal(fs.readFileSync(proxy, 'utf8'), 'ORIGINAL-DLL');
+    assert.equal(installer.spielDeaktiviert('hogwarts-legacy'), true);
+    assert.equal(installer.updates(katalog).filter((u) => u.id.startsWith('hogwarts-legacy/')).length, 0, 'deaktivierte Mods zeigen keine Updates');
+    // Aktivieren -> Mods wieder da (aus Cache)
+    const a = await installer.aktiviereSpiel({ katalog, spiele, spielId: 'hogwarts-legacy', pfadFuer });
+    assert.deepEqual(a.fehler, []);
+    assert.ok(fs.existsSync(modDatei));
+    assert.equal(fs.readFileSync(proxy, 'utf8'), 'UE4SS-PROXY');
+    assert.equal(installer.spielDeaktiviert('hogwarts-legacy'), false);
+    // Aufräumen für die folgenden Tests
+    for (const id of installer.entfernReihenfolge(Object.keys(installer.installierte()))) await installer.deinstalliere({ modId: id, erzwingen: true });
+    assert.deepEqual(schnappschuss(spielOrdner), original);
+  });
+
   console.log('\nAdmin-Verwaltung:');
   await test('Vorschaubild: setzen, ersetzen (altes wird gelöscht), bei neuer Version behalten, entfernen', async () => {
     const png = path.join(quellen, 'bild.png'); fs.writeFileSync(png, 'PNG1');
