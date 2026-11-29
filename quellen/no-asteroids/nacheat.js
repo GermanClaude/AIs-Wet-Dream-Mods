@@ -1,4 +1,4 @@
-/* NA-Cheatmenue fuer "No Asteroids" – nur Solo/Offline.
+/* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
    Entf = Menue auf/zu. Wird vom Patcher als Inline-Skript in index.html eingebaut.
    Haken im Spielcode (vom Patcher gesetzt):
      globalThis.__naGame  = Spielobjekt (State, coop, changed() ...)
@@ -26,7 +26,7 @@
     if (!c) return false;
     return !!(get(function () { return c.hosting; }) || get(function () { return c.client; }));
   }
-  function active() { var g = game(); return !!(g && g.state && !online(g)); }
+  function active() { var g = game(); return !!(g && g.state); }
   function anyCheatOn() {
     if (S.free || S.inf || S.sprayTurbo || S.luft) return true;
     for (var k in S.pct) if (S.pct[k]) return true;
@@ -58,7 +58,7 @@
   };
   globalThis.__naFree = function (g) {
     if (!S.free) return false;
-    if (online(g)) return false;
+    // 1.5.1: Gratis-Kaufen geht jetzt auch im Koop
     used = true;
     return true;
   };
@@ -136,12 +136,12 @@
     var g = game(), A = api(), st = g && g.state;
     panel.textContent = '';
     panel.appendChild(el('h2', { text: 'No Asteroids – Cheat-Menü' }));
-    panel.appendChild(el('div', { class: 'sub', text: 'Entf = auf/zu · nur Solo/Offline · Einstellungen bleiben gespeichert' }));
+    panel.appendChild(el('div', { class: 'sub', text: 'Entf = auf/zu · geht auch im Koop (nur lokal) · Einstellungen bleiben gespeichert' }));
 
     if (!g || !st) { panel.appendChild(el('div', { class: 'warn', text: 'Noch kein Spielstand geladen – starte erst ein Spiel.' })); return; }
+    // 1.5.1: Sperre entfernt - im Koop wirken die Cheats nur beim eigenen Spieler.
     if (online(g)) {
-      panel.appendChild(el('div', { class: 'warn', text: 'Online/Koop aktiv – das Menü ist gesperrt, damit es nur offline wirkt. Schließ die Lobby, dann geht es wieder.' }));
-      return;
+      panel.appendChild(el('div', { class: 'warn', text: 'Koop aktiv - die Cheats wirken nur bei dir, Mitspieler merken nichts davon.' }));
     }
 
     // Geld
@@ -411,7 +411,7 @@
   var lastTick = 0;
   function tick() {
     var g = game();
-    if (!g || !g.state || online(g)) { if (basis) sprayTurbo(false); return; }
+    if (!g || !g.state) { if (basis) sprayTurbo(false); return; }
     if (S.sprayTurbo || basis) sprayTurbo(!!S.sprayTurbo);
     if (S.inf && g.state.credits < S.infAmount) {
       g.state.credits = S.infAmount; used = true;
