@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.2.8",
+    "datum": "2026-11-29",
+    "eintraege": [
+      {
+        "text": "Neue Mod-Art „Spiel-Patch (ASAR)“ für Electron-Spiele wie No Asteroids: Die App passt die Spieldatei lokal an, sichert das Original und legt es beim Deinstallieren zurück.",
+        "admin": false
+      },
+      {
+        "text": "Nach einem Spiel-Update erkennt die App, dass ein Spiel-Patch entfernt wurde, und bietet „Spiel-Update: neu anwenden“ an.",
+        "admin": false
+      },
+      {
+        "text": "Admin: *.asarpatch.json wird beim Hochladen automatisch als „Spiel-Patch (ASAR)“ erkannt.",
+        "admin": true
+      }
+    ]
+  },
+  {
     "version": "0.2.7",
     "datum": "2026-11-29",
     "eintraege": [

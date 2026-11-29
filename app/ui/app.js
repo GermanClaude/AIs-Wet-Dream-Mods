@@ -126,7 +126,7 @@ awd.beiFortschritt((f) => {
   if (!f) { box.hidden = true; return; }
   box.hidden = false;
   const balken = $('fbalken');
-  const texte = { download: 'Lade herunter', installieren: 'Installiere', pruefsummen: 'Berechne Prüfsummen', release: 'Lege Release auf GitHub an', upload: 'Lade hoch', katalog: 'Aktualisiere den Katalog' };
+  const texte = { download: 'Lade herunter', installieren: 'Installiere', pruefsummen: 'Berechne Prüfsummen', release: 'Lege Release auf GitHub an', upload: 'Lade hoch', katalog: 'Aktualisiere den Katalog', patchen: 'Passe Spieldateien an (kann etwas dauern)' };
   let t = texte[f.schritt] || f.schritt;
   if (f.datei) t += ` – ${f.datei}${f.von > 1 ? ` (${f.nr}/${f.von})` : ''}`;
   if (f.gesamt) { t += ` · ${groesse(f.geladen)} / ${groesse(f.gesamt)}`; balken.classList.remove('unbestimmt'); balken.style.width = `${Math.min(100, (f.geladen / f.gesamt) * 100).toFixed(1)}%`; } else balken.classList.add('unbestimmt');
@@ -183,6 +183,7 @@ function modStatus(m) {
   const e = S.installiert[m.id];
   if (!e) return { art: 'neu' };
   if (vergleiche(m.version, e.version) > 0) return { art: 'update', alt: e.version };
+  if ((S.veraltet || {})[m.id]) return { art: 'veraltet' };
   return { art: 'aktuell' };
 }
 
@@ -201,6 +202,7 @@ function installKnopf(m, { breit = false } = {}) {
   const st = modStatus(m);
   if (st.art === 'aktuell') return h('button', { class: `knopf gut ${breit ? 'breit' : ''}`, onclick: (e) => { e.stopPropagation(); zeigeMod(m); } }, '✓ Installiert');
   if (st.art === 'update') return h('button', { class: `knopf haupt-k ${breit ? 'breit' : ''}`, onclick: (e) => { e.stopPropagation(); installiere(m); } }, `Update ${st.alt} → ${m.version}`);
+  if (st.art === 'veraltet') return h('button', { class: `knopf haupt-k ${breit ? 'breit' : ''}`, title: 'Das Spiel wurde aktualisiert und hat die Mod dabei entfernt.', onclick: (e) => { e.stopPropagation(); installiere(m, { reparieren: true }); } }, 'Spiel-Update: neu anwenden');
   return h('button', { class: `knopf haupt-k ${breit ? 'breit' : ''}`, onclick: (e) => { e.stopPropagation(); installiere(m); } }, 'Installieren');
 }
 
@@ -323,6 +325,8 @@ function zeigeMod(m) {
       h('button', { class: 'mini x', onclick: schliesseDialog, title: 'Schließen' }, '✕')),
     h('div', { class: 'dinhalt' },
       m.nurEinzelspieler ? h('div', { class: 'warnbox' }, '⚠ Nur im Einzelspieler bzw. Offline-Modus verwenden. In Online-Spielen kann das zu einem Bann führen.') : null,
+      (S.veraltet || {})[m.id] ? h('div', { class: 'warnbox' }, 'Das Spiel wurde aktualisiert und hat dabei die Mod entfernt. Klick auf „Spiel-Update: neu anwenden“.') : null,
+      (m.dateien || []).some((d) => d.art === 'asarpatch') ? h('div', { class: 'infobox' }, 'Diese Mod passt Spieldateien direkt an (mit Backup). Nach einem Spiel-Update muss sie neu angewendet werden – die App zeigt das an. Steam „Dateien prüfen“ entfernt sie ebenfalls.') : null,
       hatExe ? h('div', { class: 'infobox' }, 'Enthält ein Programm (.exe). Windows SmartScreen oder dein Virenscanner fragen eventuell nach – das ist bei Trainern und Cheat-Menüs leider normal. Installiere nur, wenn du dem Admin vertraust.') : null,
       h('p', { class: 'besch' }, m.beschreibung || 'Keine Beschreibung.'),
       h('div', { class: 'fakten' },
@@ -342,6 +346,7 @@ function zeigeMod(m) {
 }
 
 function zielText(sp, d) {
+  if (d.art === 'asarpatch') return 'patcht die app.asar (mit Backup)';
   const z = d.ziel || (d.art === 'exe' ? '@werkzeuge' : '@spiel');
   if (z === '@spiel') return 'Spielordner';
   if (z === '@werkzeuge') return 'Werkzeug-Ordner der App';
@@ -587,7 +592,7 @@ function adminUpload() {
     }));
 
   const dateiZeilen = F.dateien.map((d, i) => {
-    const art = h('select', {}, [['zip', 'ZIP entpacken'], ['datei', 'Datei kopieren'], ['exe', 'Programm (.exe)']].map(([v, t]) => h('option', { value: v }, t)));
+    const art = h('select', {}, [['zip', 'ZIP entpacken'], ['datei', 'Datei kopieren'], ['exe', 'Programm (.exe)'], ['asarpatch', 'Spiel-Patch (ASAR)']].map(([v, t]) => h('option', { value: v }, t)));
     art.value = d.art;
     art.addEventListener('change', () => { d.art = art.value; d.ziel = d.art === 'exe' ? '@werkzeuge' : '@spiel'; zeichneNeu(); });
     const opts = zielOptionen(sp);
@@ -617,7 +622,7 @@ function adminUpload() {
   const dateiKnopf = h('button', { class: 'knopf', onclick: async () => {
     const neu = await ruf(awd.admin.dateienWaehlen('mod'));
     for (const n of neu) {
-      const art = /\.zip$/i.test(n.name) ? 'zip' : /\.exe$/i.test(n.name) ? 'exe' : 'datei';
+      const art = /\.zip$/i.test(n.name) ? 'zip' : /\.exe$/i.test(n.name) ? 'exe' : /\.asarpatch\.json$/i.test(n.name) ? 'asarpatch' : 'datei';
       const v = (F.vorlageDateien || []).find((x) => x.name.toLowerCase() === n.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-')) || (F.vorlageDateien || []).find((x) => x.art === art);
       F.dateien.push({ ...n, art, ziel: v ? v.ziel : (art === 'exe' ? '@werkzeuge' : '@spiel'), ausfuehren: v ? v.ausfuehren : 'starter', ersteEbeneUeberspringen: v ? !!v.ersteEbeneUeberspringen : false });
     }

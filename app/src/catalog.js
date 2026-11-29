@@ -34,7 +34,7 @@ function pruefeMod(m) {
   for (const d of m.dateien || []) {
     if (!d.name || !d.url) f.push('Datei ohne name/url');
     if (!/^[0-9a-f]{64}$/.test(d.sha256 || '')) f.push(`Datei ${d.name}: sha256 fehlt/ungültig`);
-    if (!['zip', 'datei', 'exe'].includes(d.art)) f.push(`Datei ${d.name}: art muss zip, datei oder exe sein`);
+    if (!['zip', 'datei', 'exe', 'asarpatch'].includes(d.art)) f.push(`Datei ${d.name}: art muss zip, datei, exe oder asarpatch sein`);
     if (d.ausfuehren && !['nie', 'einmal', 'starter'].includes(d.ausfuehren)) f.push(`Datei ${d.name}: ausfuehren muss nie, einmal oder starter sein`);
   }
   return f;

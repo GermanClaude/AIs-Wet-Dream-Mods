@@ -82,6 +82,7 @@ Admin → **Mod hochladen**: Spiel wählen, Name, Version, Kategorie, Beschreibu
 | ZIP entpacken | Inhalt wird in das Ziel entpackt (optional: obersten Ordner weglassen) |
 | Datei kopieren | Datei (DLL, PAK, ESP …) wird ins Ziel kopiert |
 | Programm (.exe) | Landet im App-Ordner; Start-Knopf in der App, oder 1× nach der Installation ausführen |
+| Spiel-Patch (ASAR) | Für Electron-Spiele (Code in `resources/app.asar`, z. B. No Asteroids). Die Datei `*.asarpatch.json` beschreibt nur, *wo* was eingesetzt wird – die App baut daraus lokal eine neue app.asar. Original-app.asar (und ggf. .exe) wird gesichert und beim Deinstallieren zurückgelegt. Nach einem Spiel-Update zeigt die App „Spiel-Update: neu anwenden“. Quellen: `quellen/no-asteroids/` |
 
 **Ziele** sind Unterordner im Spielordner, die im Spiel-Profil stehen, z. B. bei Hogwarts Legacy `@win64`,
 `@ue4ss-mods`, `@paks`. Neue Spiele und Ziele legst du unter Admin → **Spiele** an – die Nutzer sehen sie sofort.
@@ -138,7 +139,8 @@ erzeugen (Dateien als Release-Assets hochladen, dann den Eintrag ergänzen).
 ```
 
 - `kategorie`: `mod`, `cheat`, `multiplayer`, `loader`, `werkzeug`, `grafik`, `kosmetik`
-- `art`: `zip`, `datei`, `exe` · `ausfuehren` (nur exe): `starter`, `einmal`, `nie`
+- `art`: `zip`, `datei`, `exe`, `asarpatch` · `ausfuehren` (nur exe): `starter`, `einmal`, `nie`
+- `asarpatch`: Format steht oben in `src/asarpatch.js`. Ältere App-Versionen blenden solche Mods einfach aus.
 - `ziel`: `@spiel` (Spielordner), `@werkzeuge` (App-Ordner), `@<zielname>` aus dem Spiel-Profil oder ein relativer Pfad
 - Mod-Releases immer mit `make_latest: false` anlegen.
 

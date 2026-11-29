@@ -73,6 +73,7 @@ function zustand() {
     spiele: sp,
     mods,
     installiert: installer.installierte(),
+    veraltet: installer.veraltetePatches(),
     updates: installer.updates(katalog),
     admin: adm,
     unbekannteInstallationen: adm.angemeldet ? erkannt.filter((g) => !Object.values(zuordnung).some((z) => z.pfad === g.pfad) && !bekannteIds.has(g.ordner)) : [],

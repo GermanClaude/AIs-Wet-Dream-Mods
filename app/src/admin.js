@@ -195,7 +195,7 @@ class Admin {
       let name = assetName(d.pfad);
       while (namen.has(name.toLowerCase())) name = `x-${name}`;
       namen.add(name.toLowerCase());
-      const art = d.art || (/\.zip$/i.test(d.pfad) ? 'zip' : /\.exe$/i.test(d.pfad) ? 'exe' : 'datei');
+      const art = d.art || (/\.zip$/i.test(d.pfad) ? 'zip' : /\.exe$/i.test(d.pfad) ? 'exe' : /\.asarpatch\.json$/i.test(d.pfad) ? 'asarpatch' : 'datei');
       dateien.push({ pfad: d.pfad, name, art, ziel: d.ziel || (art === 'exe' ? '@werkzeuge' : '@spiel'), ausfuehren: art === 'exe' ? (d.ausfuehren || 'starter') : undefined, ersteEbeneUeberspringen: !!d.ersteEbeneUeberspringen, groesse: fs.statSync(d.pfad).size, sha256: await sha256Datei(d.pfad) });
     }
 

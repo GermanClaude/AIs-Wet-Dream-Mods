@@ -2,13 +2,15 @@
 // Installiert und entfernt Mods – so wie Vortex: Dateien an die richtige Stelle kopieren,
 // alles protokollieren, überschriebene Originaldateien sichern und beim Deinstallieren zurücklegen.
 // Kein DLL-Injecten: Mod-Loader (UE4SS, BepInEx, SKSE …) sind selbst ganz normale Mods im Katalog.
-const fs = require('fs');
+// In Electron behandelt das normale fs .asar-Dateien wie Ordner – für Spiel-Patches brauchen wir die echten Dateien.
+const fs = process.versions.electron ? require('original-fs') : require('fs');
 const path = require('path');
 const AdmZip = require('adm-zip');
 const { spawn } = require('child_process');
 const { ladeHerunter } = require('./http');
 const { sichererPfad, slug, leseJson, schreibeJsonAtomar, sha256Datei, vergleicheVersion } = require('./util');
 const { zielAufloesen } = require('./games');
+const asarpatch = require('./asarpatch');
 
 class Installer {
   constructor({ datenOrdner, fetchFn, config }) {
@@ -29,6 +31,16 @@ class Installer {
   }
 
   installierte() { return this.z.installiert; }
+
+  // Mods, deren gepatchte Spieldateien inzwischen ersetzt wurden (Spiel-Update) → müssen neu angewendet werden.
+  veraltetePatches() {
+    const out = {};
+    for (const [id, e] of Object.entries(this.z.installiert)) {
+      if (e.deaktiviert || !(e.gepatcht || []).length) continue;
+      if (e.gepatcht.some((g) => asarpatch.fingerabdruck(g.pfad) !== g.fp)) out[id] = true;
+    }
+    return out;
+  }
 
   // Reihenfolge: erst Abhängigkeiten, dann die Mod selbst. Erkennt Kreise.
   plane(katalog, modId) {
@@ -102,30 +114,47 @@ class Installer {
 
     // 1) Plan aller Schreibvorgänge erstellen (noch nichts anfassen).
     const ops = [];
-    for (const d of dateien) {
-      const standardZiel = d.art === 'exe' ? '@werkzeuge' : '@spiel';
-      const z = zielAufloesen(spiel, d.ziel || standardZiel);
-      const basis = z.art === 'werkzeuge' ? werkzeugOrdner : sichererPfad(spielPfad, z.rel);
-      if (d.art === 'zip') {
-        const zip = new AdmZip(d.lokal);
-        let eintraege = zip.getEntries().filter((e) => !e.isDirectory);
-        let praefix = '';
-        if (d.ersteEbeneUeberspringen) {
-          const ersten = new Set(eintraege.map((e) => e.entryName.replace(/\\/g, '/').split('/')[0]));
-          if (ersten.size === 1 && eintraege.every((e) => e.entryName.replace(/\\/g, '/').includes('/'))) praefix = [...ersten][0] + '/';
+    const tmpOrdner = [];
+    try {
+      for (const d of dateien) {
+        if (d.art === 'asarpatch') {
+          const tmp = path.join(this.ordner, 'tmp', `${slug(mod.id.replace('/', '-'))}-${Date.now()}-${tmpOrdner.length}`);
+          tmpOrdner.push(tmp);
+          beiFortschritt({ mod: mod.id, schritt: 'patchen' });
+          ops.push(...await asarpatch.bereiteVor({ specDatei: d.lokal, spielPfad, tmpOrdner: tmp, sichererPfad }));
+          continue;
         }
-        eintraege = eintraege.filter((e) => !/(^|\/)(__MACOSX|\.DS_Store)(\/|$)/.test(e.entryName));
-        for (const e of eintraege) {
-          const rel = e.entryName.replace(/\\/g, '/').slice(praefix.length);
-          if (!rel) continue;
-          ops.push({ ziel: sichererPfad(basis, rel), daten: () => e.getData() });
+        const standardZiel = d.art === 'exe' ? '@werkzeuge' : '@spiel';
+        const z = zielAufloesen(spiel, d.ziel || standardZiel);
+        const basis = z.art === 'werkzeuge' ? werkzeugOrdner : sichererPfad(spielPfad, z.rel);
+        if (d.art === 'zip') {
+          const zip = new AdmZip(d.lokal);
+          let eintraege = zip.getEntries().filter((e) => !e.isDirectory);
+          let praefix = '';
+          if (d.ersteEbeneUeberspringen) {
+            const ersten = new Set(eintraege.map((e) => e.entryName.replace(/\\/g, '/').split('/')[0]));
+            if (ersten.size === 1 && eintraege.every((e) => e.entryName.replace(/\\/g, '/').includes('/'))) praefix = [...ersten][0] + '/';
+          }
+          eintraege = eintraege.filter((e) => !/(^|\/)(__MACOSX|\.DS_Store)(\/|$)/.test(e.entryName));
+          for (const e of eintraege) {
+            const rel = e.entryName.replace(/\\/g, '/').slice(praefix.length);
+            if (!rel) continue;
+            ops.push({ ziel: sichererPfad(basis, rel), daten: () => e.getData() });
+          }
+        } else {
+          const ziel = sichererPfad(basis, path.basename(d.name));
+          ops.push({ ziel, kopie: d.lokal, starter: d.art === 'exe' && d.ausfuehren === 'starter', einmal: d.art === 'exe' && d.ausfuehren === 'einmal' });
         }
-      } else {
-        const ziel = sichererPfad(basis, path.basename(d.name));
-        ops.push({ ziel, kopie: d.lokal, starter: d.art === 'exe' && d.ausfuehren === 'starter', einmal: d.art === 'exe' && d.ausfuehren === 'einmal' });
       }
+      if (!ops.length) throw new Error(`${mod.name}: Das Paket enthält keine Dateien.`);
+      return await this.fuehreAus({ mod, spielPfad, ops });
+    } finally {
+      for (const t of tmpOrdner) { try { fs.rmSync(t, { recursive: true, force: true }); } catch { /* egal */ } }
     }
-    if (!ops.length) throw new Error(`${mod.name}: Das Paket enthält keine Dateien.`);
+  }
+
+  async fuehreAus({ mod, spielPfad, ops }) {
+    const werkzeugOrdner = path.join(this.ordner, 'werkzeuge', slug(mod.id.replace('/', '-')));
 
     // 2) Konflikte mit anderen Mods prüfen.
     const konflikte = new Map();
@@ -139,7 +168,7 @@ class Installer {
     }
 
     // 3) Ausführen – bei einem Fehler wird alles zurückgerollt.
-    const eintrag = { name: mod.name, spiel: mod.spiel, version: mod.version, kategorie: mod.kategorie, zeit: new Date().toISOString(), spielPfad, abhaengigkeiten: mod.abhaengigkeiten || [], dateien: [], ordner: [], backups: [], starter: [], werkzeugOrdner };
+    const eintrag = { name: mod.name, spiel: mod.spiel, version: mod.version, kategorie: mod.kategorie, zeit: new Date().toISOString(), spielPfad, abhaengigkeiten: mod.abhaengigkeiten || [], dateien: [], ordner: [], backups: [], starter: [], werkzeugOrdner, gepatcht: [] };
     const backupOrdner = path.join(this.ordner, 'backups', slug(mod.id.replace('/', '-')) + '-' + Date.now());
     const zuStarten = [];
     try {
@@ -159,6 +188,7 @@ class Installer {
         }
         if (op.kopie) fs.copyFileSync(op.kopie, op.ziel); else fs.writeFileSync(op.ziel, op.daten());
         eintrag.dateien.push(op.ziel);
+        if (op.patch) eintrag.gepatcht.push({ pfad: op.ziel, fp: asarpatch.fingerabdruck(op.ziel) });
         if (op.starter) eintrag.starter.push(op.ziel);
         if (op.einmal) { eintrag.starter.push(op.ziel); zuStarten.push({ mod: mod.id, pfad: op.ziel, name: path.basename(op.ziel) }); }
       }
@@ -174,8 +204,13 @@ class Installer {
   // Dateien löschen, Originale zurücklegen, angelegte Ordner (wenn leer) entfernen.
   entferneEintrag(eintrag) {
     const probleme = [];
-    for (const d of eintrag.dateien || []) { try { fs.rmSync(d, { force: true }); } catch (e) { probleme.push(e.message); } }
+    // Gepatchte Spieldateien, die inzwischen ersetzt wurden (z. B. Spiel-Update über Steam), gehören nicht mehr
+    // uns: nicht löschen und auch kein (veraltetes) Original zurücklegen.
+    const fremd = new Set((eintrag.gepatcht || []).filter((g) => asarpatch.fingerabdruck(g.pfad) !== g.fp).map((g) => path.resolve(g.pfad).toLowerCase()));
+    const istFremd = (p) => fremd.has(path.resolve(p).toLowerCase());
+    for (const d of eintrag.dateien || []) { if (istFremd(d)) continue; try { fs.rmSync(d, { force: true }); } catch (e) { probleme.push(e.message); } }
     for (const b of eintrag.backups || []) {
+      if (istFremd(b.pfad)) { try { fs.rmSync(b.backup, { force: true }); } catch { /* egal */ } continue; }
       try { fs.mkdirSync(path.dirname(b.pfad), { recursive: true }); fs.copyFileSync(b.backup, b.pfad); fs.rmSync(b.backup, { force: true }); } catch (e) { probleme.push(e.message); }
     }
     for (const o of [...(eintrag.ordner || [])].reverse()) {

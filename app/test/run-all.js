@@ -372,6 +372,124 @@ function schnappschuss(ordner) {
     assert.equal(zielAufloesen(wt, '@sights').rel, 'UserSights');
   });
 
+  // ---------- Spiel-Patch (ASAR) – z. B. No Asteroids ----------
+  console.log('\nSpiel-Patch (ASAR):');
+  const crypto = require('crypto');
+  const asarpatch = require('../src/asarpatch');
+  const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+  // Mini-ASAR wie von @electron/asar (mit Integrity-Feldern)
+  function bauAsar(datei, dateien) {
+    const header = { files: {} };
+    const teile = []; let off = 0;
+    for (const [rel, inhalt] of Object.entries(dateien)) {
+      const b = Buffer.from(inhalt);
+      let n = header; const st = rel.split('/');
+      for (const t of st.slice(0, -1)) n = (n.files[t] ||= { files: {} });
+      n.files[st.at(-1)] = { size: b.length, offset: String(off), integrity: { algorithm: 'SHA256', hash: sha(b), blockSize: 4194304, blocks: [sha(b)] } };
+      teile.push(b); off += b.length;
+    }
+    const j = Buffer.from(JSON.stringify(header)); const pad = (4 - (j.length % 4)) % 4; const nl = 4 + j.length + pad;
+    const k = Buffer.alloc(16); k.writeUInt32LE(4, 0); k.writeUInt32LE(4 + nl, 4); k.writeUInt32LE(nl, 8); k.writeUInt32LE(j.length, 12);
+    fs.writeFileSync(datei, Buffer.concat([k, j, Buffer.alloc(pad), ...teile]));
+  }
+  function liesAsar(datei, rel) {
+    const a = asarpatch.leseAsarKopf(datei);
+    const n = asarpatch.knoten(a.header, rel);
+    const b = asarpatch.leseEintrag(datei, a, n);
+    if (n.integrity) assert.equal(sha(b), n.integrity.hash, `Integrity von ${rel}`);
+    return b.toString('utf8');
+  }
+  const spielJs = 'var vs=[],Ya=[],po={},Fs={},wo={},bo={},ja=[],Qs=[],tc=[],rc=e=>nc.get(e)?.()??I(`mat.x`);function oc(e,t){return Math.round(tc[t]*Jee(e,t))}'
+    + 'var G3e=class{ctx;phase=`boot`;state;spend(e,t=!0){let n=this.otherActing;return 1}buySkill(e,t){let n=vs.find(t=>1)}buyToolUp(e,t){let n=Ya.find(t=>1)}'
+    + 'buyChargeUp(e,t){let n=po[e]}buyGunUp(e,t){let n=Fs[e]}buyDrone(e){let t=this.state;$a(bo[e],1)}buyDroneUp(e,t,n){let r=this.state,i=wo[e]}sellTool(e){let t=ja.find(t=>1)}sellAll(){this.sellCargo([...Qs.map(e=>e)])}};';
+  const naOrdner = path.join(tmp, 'NoAsteroids');
+  const naAsar = path.join(naOrdner, 'resources', 'app.asar');
+  const naExe = path.join(naOrdner, 'No Asteroids.exe');
+  const exeOriginal = Buffer.concat([Buffer.from('MZ-ELECTRON-'), Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX'), Buffer.from([1, 9]), Buffer.from('011110011'), Buffer.from('-ENDE')]);
+  fs.mkdirSync(path.dirname(naAsar), { recursive: true });
+  const naDateien = { 'package.json': '{"name":"no-asteroids"}', 'build/web/index.html': '<html><head><meta charset="UTF-8"><script type="module" crossorigin src="/assets/index-ABC.js"></script></head></html>', 'build/web/assets/index-ABC.js': spielJs, 'build/web/bild.bin': 'X'.repeat(5000) };
+  bauAsar(naAsar, naDateien);
+  fs.writeFileSync(naExe, exeOriginal);
+  const asarOriginal = fs.readFileSync(naAsar);
+  const specPfad = path.join(__dirname, '..', '..', 'quellen', 'no-asteroids', 'NoAsteroids-Cheat.asarpatch.json');
+  const specBuf = fs.readFileSync(specPfad);
+  const naInst = new Installer({ datenOrdner: path.join(tmp, 'awd-na'), fetchFn, config });
+  const naSpiele = [{ id: 'no-asteroids', name: 'No Asteroids', ordner: ['No Asteroids'], ziele: {} }];
+  const naMod = { id: 'no-asteroids/cheat-menue', spiel: 'no-asteroids', name: 'Cheat-Menü', version: '1.0.0', kategorie: 'cheat', abhaengigkeiten: [],
+    dateien: [{ name: 'NoAsteroids-Cheat.asarpatch.json', art: 'asarpatch', ziel: '@spiel', groesse: specBuf.length, sha256: sha(specBuf), url: 'https://github.com/x/releases/download/t/NoAsteroids-Cheat.asarpatch.json' }] };
+  // Datei liegt schon im Download-Cache → kein Netz nötig
+  const cache = path.join(tmp, 'awd-na', 'downloads', naMod.dateien[0].sha256.slice(0, 2), naMod.dateien[0].sha256);
+  fs.mkdirSync(cache, { recursive: true });
+  fs.copyFileSync(specPfad, path.join(cache, naMod.dateien[0].name));
+  const naKatalog = { mod: (id) => (id === naMod.id ? naMod : null) };
+  const naInstalliere = () => naInst.installiere({ katalog: naKatalog, spiele: naSpiele, modId: naMod.id, pfadFuer: () => naOrdner });
+
+  await test('Katalog akzeptiert art „asarpatch“', async () => {
+    const { pruefeMod } = require('../src/catalog');
+    assert.deepEqual(pruefeMod(naMod), []);
+  });
+  await test('ASAR-Patch: Menü + Haken eingebaut, Rest unverändert, Integrität stimmt, Fuse abgeschaltet', async () => {
+    await naInstalliere();
+    const html = liesAsar(naAsar, 'build/web/index.html');
+    assert.ok(html.includes('NA-CHEAT') && html.includes('__naCheatLoaded'), 'Menü im HTML');
+    assert.ok(html.indexOf('NA-CHEAT') < html.indexOf('type="module"'), 'Menü lädt vor dem Spiel');
+    const js = liesAsar(naAsar, 'build/web/assets/index-ABC.js');
+    assert.ok(js.includes('G3e=class{__naHook=(globalThis.__naGame=this,globalThis.__naApi={skills:()=>vs,toolUps:()=>Ya,chargeUps:()=>po,gunUps:()=>Fs,droneUps:()=>wo,drones:()=>bo,tools:()=>ja,mats:()=>Qs,matName:t=>rc(t)},0);ctx;'));
+    assert.ok(js.includes('spend(e,t=!0){if(globalThis.__naFree&&globalThis.__naFree(this))return!0;let n=this.otherActing;'));
+    assert.ok(js.includes('function oc(e,t){return Math.round(tc[t]*Jee(e,t)*(globalThis.__naMul?globalThis.__naMul(t):1))}'));
+    new Function(js.replace(/\$a\(/g, 'f(')); // bleibt gültiges JavaScript
+    assert.equal(liesAsar(naAsar, 'build/web/bild.bin'), naDateien['build/web/bild.bin']);
+    assert.equal(liesAsar(naAsar, 'package.json'), naDateien['package.json']);
+    const exe = fs.readFileSync(naExe);
+    assert.equal(exe.length, exeOriginal.length);
+    assert.equal(asarpatch.leseFuses(naExe).fuses.toString(), '011100011', 'nur Fuse 4 (Integrität) aus');
+    assert.deepEqual(naInst.veraltetePatches(), {});
+    assert.ok(!fs.existsSync(path.join(tmp, 'awd-na', 'tmp')) || fs.readdirSync(path.join(tmp, 'awd-na', 'tmp')).length === 0, 'Zwischendateien weg');
+  });
+  await test('ASAR-Patch: neu installieren patcht nicht doppelt', async () => {
+    await naInst.installiere({ katalog: naKatalog, spiele: naSpiele, modId: naMod.id, pfadFuer: () => naOrdner });
+    const html = liesAsar(naAsar, 'build/web/index.html');
+    assert.equal((html.match(/<script>\/\* NA-CHEAT/g) || []).length, 1, 'Menü genau einmal');
+    assert.equal((liesAsar(naAsar, 'build/web/assets/index-ABC.js').match(/__naHook/g) || []).length, 1, 'Haken genau einmal');
+  });
+  await test('ASAR-Patch: deinstallieren legt Original-app.asar und -.exe byte-genau zurück', async () => {
+    await naInst.deinstalliere({ modId: naMod.id });
+    assert.ok(fs.readFileSync(naAsar).equals(asarOriginal));
+    assert.ok(fs.readFileSync(naExe).equals(exeOriginal));
+  });
+  await test('ASAR-Patch: Spiel-Update wird erkannt, neue Spieldateien werden nicht überschrieben', async () => {
+    await naInstalliere();
+    const neu = { ...naDateien, 'build/web/bild.bin': 'Y'.repeat(6000) };
+    bauAsar(naAsar, neu); // Steam spielt ein Update ein
+    const neuBuf = fs.readFileSync(naAsar);
+    assert.deepEqual(naInst.veraltetePatches(), { [naMod.id]: true });
+    await naInstalliere(); // „Spiel-Update: neu anwenden“
+    assert.ok(liesAsar(naAsar, 'build/web/index.html').includes('NA-CHEAT'));
+    assert.equal(liesAsar(naAsar, 'build/web/bild.bin'), neu['build/web/bild.bin'], 'auf der NEUEN Version aufgebaut');
+    assert.deepEqual(naInst.veraltetePatches(), {});
+    await naInst.deinstalliere({ modId: naMod.id });
+    assert.ok(fs.readFileSync(naAsar).equals(neuBuf), 'neue Version zurück, nicht die alte');
+    // Update während installiert, dann deinstallieren: neue Datei bleibt unangetastet
+    await naInstalliere();
+    bauAsar(naAsar, { ...neu, 'package.json': '{"name":"no-asteroids","v":2}' });
+    const v2 = fs.readFileSync(naAsar);
+    await naInst.deinstalliere({ modId: naMod.id });
+    assert.ok(fs.readFileSync(naAsar).equals(v2), 'kein veraltetes Backup über das Update gelegt');
+    bauAsar(naAsar, naDateien);
+  });
+  await test('ASAR-Patch: schon gepatcht oder Stelle fehlt → klare Meldung, Spiel bleibt unberührt', async () => {
+    bauAsar(naAsar, { ...naDateien, 'build/web/index.html': naDateien['build/web/index.html'].replace('<head>', '<head><script>/* NA-CHEAT alt */</script>') });
+    let vorher = fs.readFileSync(naAsar);
+    await wirft(naInstalliere, /schon gepatcht/);
+    assert.ok(fs.readFileSync(naAsar).equals(vorher));
+    bauAsar(naAsar, { ...naDateien, 'build/web/assets/index-ABC.js': spielJs.replace('phase=`boot`', 'phase=`start`') });
+    vorher = fs.readFileSync(naAsar);
+    await wirft(naInstalliere, /Spielobjekt.*nicht gefunden/);
+    assert.ok(fs.readFileSync(naAsar).equals(vorher));
+    assert.ok(fs.readFileSync(naExe).equals(exeOriginal));
+    assert.equal(naInst.installierte()[naMod.id], undefined);
+  });
+
   await mock.stop();
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`\n${ok} Tests bestanden.`);
