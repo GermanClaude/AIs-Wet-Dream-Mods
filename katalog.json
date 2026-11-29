@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "AIs Wet Dream",
-  "aktualisiert": "2026-11-29T12:16:40.233Z",
+  "aktualisiert": "2026-11-29T12:22:27.056Z",
   "einreichen": null,
   "spiele": [
     {
@@ -54,19 +54,17 @@
       "id": "can-em-all/schichtbetrieb-koop-fuer-bis-zu-4-spieler",
       "spiel": "can-em-all",
       "name": "Schichtbetrieb - Koop für bis zu 4 Spieler",
-      "version": "0.3.2-1",
+      "version": "0.3.2-2",
       "kategorie": "multiplayer",
-      "beschreibung": "Koop-Mod für Can 'Em All: bis zu 4 Spieler arbeiten zusammen in einer Fabrik.\n\nFunktionen:\n- Eigener Menüpunkt KOOP im Hauptmenü\n- Schicht eröffnen (Host) oder mit Raumcode beitreten\n- Gemeinsame Kasse: alle verdienen und zahlen aus demselben Konto\n- Freischaltungen (Skills) gelten für alle\n- Tag/Nacht, Kreaturen, Kampf und Tragen von Kadavern werden synchronisiert\n- Eigene Koop-Spielstände, der Offline-Stand bleibt unberührt (Schalter zum Übernehmen, mit Backup)\n- F8: Onlineshop mit gemeinsamer Kasse\n- Signierter Auto-Updater: neue Versionen kommen automatisch über die Verbindung\n\nVoraussetzung: BepInEx 6 IL2CPP (Build be.793) im Spielordner installiert. Die Mod landet in BepInEx/plugins.\n\nVerbindung: Raumcode funktioniert im selben Netzwerk, per VPN (z. B. Radmin/ZeroTier) oder mit Portfreigabe 27555 beim Host.\n\nBekannte Punkte: Menü auf Ultrawide-Bildschirmen teils abgeschnitten; Kill-Belohnung und echter Internettest mit 4 Spielern noch nicht vollständig getestet.\n\nNeu: BepInEx wird über den Mod-Manager automatisch mitinstalliert. Der erste Spielstart danach dauert 1-3 Minuten.",
+      "beschreibung": "Koop-Mod für Can 'Em All: bis zu 4 Spieler arbeiten zusammen in einer Fabrik.\n\nFunktionen:\n- Eigener Menüpunkt KOOP im Hauptmenü\n- Schicht eröffnen (Host) oder mit Raumcode beitreten\n- Gemeinsame Kasse: alle verdienen und zahlen aus demselben Konto\n- Freischaltungen (Skills) gelten für alle\n- Tag/Nacht, Kreaturen, Kampf und Tragen von Kadavern werden synchronisiert\n- Eigene Koop-Spielstände, der Offline-Stand bleibt unberührt (Schalter zum Übernehmen, mit Backup)\n- F8: Onlineshop mit gemeinsamer Kasse\n- Signierter Auto-Updater: neue Versionen kommen automatisch über die Verbindung\n\nAlles drin: BepInEx 6 IL2CPP (Build be.793, LGPL-2.1) ist im Paket enthalten und wird mitinstalliert - nichts extra nötig. Der erste Spielstart danach dauert 1-3 Minuten.\n\nVerbindung: Raumcode funktioniert im selben Netzwerk, per VPN (z. B. Radmin/ZeroTier) oder mit Portfreigabe 27555 beim Host.\n\nBekannte Punkte: Menü auf Ultrawide-Bildschirmen teils abgeschnitten; Kill-Belohnung und echter Internettest mit 4 Spielern noch nicht vollständig getestet.",
       "autor": "GermanClaude",
       "nurEinzelspieler": false,
-      "abhaengigkeiten": [
-        "can-em-all/bepinex-6-il2cpp-mod-loader"
-      ],
+      "abhaengigkeiten": [],
       "bild": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--can-em-all--schichtbetrieb-koop-fuer-bis-zu-4-spieler--v0.3.2/vorschau-1795954051277-vorschau_schichtbetrieb.png",
-      "veroeffentlicht": "2026-11-29T12:16:40.014Z",
+      "veroeffentlicht": "2026-11-29T12:22:26.770Z",
       "release": {
-        "id": 462326343,
-        "tag": "mod--can-em-all--schichtbetrieb-koop-fuer-bis-zu-4-spieler--v0.3.2-1"
+        "id": 462329679,
+        "tag": "mod--can-em-all--schichtbetrieb-koop-fuer-bis-zu-4-spieler--v0.3.2-2"
       },
       "dateien": [
         {
@@ -76,7 +74,7 @@
           "ersteEbeneUeberspringen": false,
           "groesse": 188416,
           "sha256": "f1c640706490f424c2717113a7ace40f5c16a045f35f3289ad9df7f0efbc4fdc",
-          "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--can-em-all--schichtbetrieb-koop-fuer-bis-zu-4-spieler--v0.3.2-1/Schichtbetrieb.dll"
+          "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--can-em-all--schichtbetrieb-koop-fuer-bis-zu-4-spieler--v0.3.2-2/Schichtbetrieb.dll"
         },
         {
           "name": "Schichtbetrieb.sig",
@@ -85,7 +83,16 @@
           "ersteEbeneUeberspringen": false,
           "groesse": 384,
           "sha256": "dd43ac0e298b4de9d010afa5b34a9a124d377070ca401c8c003a8bda054ac101",
-          "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--can-em-all--schichtbetrieb-koop-fuer-bis-zu-4-spieler--v0.3.2-1/Schichtbetrieb.sig"
+          "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--can-em-all--schichtbetrieb-koop-fuer-bis-zu-4-spieler--v0.3.2-2/Schichtbetrieb.sig"
+        },
+        {
+          "name": "BepInEx-6-IL2CPP-be793.zip",
+          "art": "zip",
+          "ziel": "@spiel",
+          "ersteEbeneUeberspringen": false,
+          "groesse": 35433175,
+          "sha256": "5bcedb320f27a6c390d5c252cceb2830aee6d87ff0507305472a3cfa6a53228f",
+          "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--can-em-all--schichtbetrieb-koop-fuer-bis-zu-4-spieler--v0.3.2-2/BepInEx-6-IL2CPP-be793.zip"
         }
       ]
     }
