@@ -399,7 +399,7 @@ function schnappschuss(ordner) {
     if (n.integrity) assert.equal(sha(b), n.integrity.hash, `Integrity von ${rel}`);
     return b.toString('utf8');
   }
-  const spielJs = 'var Ds={},vs=[],Ya=[],po={},Fs={},wo={},bo={},ja=[],Qs=[],tc=[],rc=e=>nc.get(e)?.()??I(`mat.x`);function oc(e,t){return Math.round(tc[t]*Jee(e,t))}'
+  const spielJs = 'var Ds={},vs=[],Ya=[],po={},Fs={},wo={},bo={},ja=[],Qs=[],tc=[],rc=e=>nc.get(e)?.()??I(`mat.x`);function oc(e,t){return Math.round(tc[t]*Jee(e,t))}function Do(e,t){let n=n=>(wo[e].find(e=>e.id===n)?.per??0)*(t[n]??0),r={count:1+n(`swarm`),rate:0};return r}'
     + 'var G3e=class{ctx;phase=`boot`;state;spend(e,t=!0){let n=this.otherActing;return 1}buySkill(e,t){let n=vs.find(t=>1)}buyToolUp(e,t){let n=Ya.find(t=>1)}'
     + 'callStrike(e){let t=Ds.strike,n=1}shipCarveIn(e,t,n,r,i,o,s,l){return i*o}buyChargeUp(e,t){let n=po[e]}buyGunUp(e,t){let n=Fs[e]}buyDrone(e){let t=this.state;$a(bo[e],1)}buyDroneUp(e,t,n){let r=this.state,i=wo[e]}sellTool(e){let t=ja.find(t=>1)}sellAll(){this.sellCargo([...Qs.map(e=>e)])}};';
   const naOrdner = path.join(tmp, 'NoAsteroids');
@@ -436,6 +436,7 @@ function schnappschuss(ordner) {
     const js = liesAsar(naAsar, 'build/web/assets/index-ABC.js');
     assert.ok(js.includes('G3e=class{__naHook=(globalThis.__naGame=this,globalThis.__naApi={skills:()=>vs,toolUps:()=>Ya,chargeUps:()=>po,gunUps:()=>Fs,droneUps:()=>wo,drones:()=>bo,tools:()=>ja,mats:()=>Qs,modules:()=>Ds,matName:t=>rc(t)},0);ctx;'));
     assert.ok(js.includes('shipCarveIn(e,t,n,r,i,o,s,l){if(globalThis.__naBlast){let k_=globalThis.__naBlast(e&&e.id);i*=k_.r;o*=k_.p}return i*o}'), 'Schiffswaffen-Haken');
+    assert.ok(js.includes('r={count:(globalThis.__naDrones?globalThis.__naDrones(e,1+n(`swarm`)):1+n(`swarm`)),rate:0}'), 'Drohnen-Haken');
     assert.ok(js.includes('spend(e,t=!0){if(globalThis.__naFree&&globalThis.__naFree(this))return!0;let n=this.otherActing;'));
     assert.ok(js.includes('function oc(e,t){return Math.round(tc[t]*Jee(e,t)*(globalThis.__naMul?globalThis.__naMul(t):1))}'));
     new Function(js.replace(/\$a\(/g, 'f(')); // bleibt gültiges JavaScript

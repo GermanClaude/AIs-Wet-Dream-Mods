@@ -11,7 +11,7 @@
   globalThis.__naCheatLoaded = true;
 
   var KEY = 'na-cheat-v1';
-  var S = { pct: {}, blast: {}, free: false, inf: false, infAmount: 100000000, blockAch: true };
+  var S = { pct: {}, blast: {}, drohnen: {}, free: false, inf: false, infAmount: 100000000, blockAch: true };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
@@ -30,6 +30,7 @@
   function anyCheatOn() {
     if (S.free || S.inf) return true;
     for (var k in S.pct) if (S.pct[k]) return true;
+    for (var dn in S.drohnen) if (S.drohnen[dn] > 0) return true;
     for (var b in S.blast) if (S.blast[b] && (S.blast[b].r > 1 || S.blast[b].p > 1)) return true;
     return false;
   }
@@ -47,6 +48,13 @@
     var b = S.blast[id];
     if (!b || !active()) return EINS;
     return { r: Math.max(1, Math.min(1000, Number(b.r) || 1)), p: Math.max(1, Math.min(100, Number(b.p) || 1)) };
+  };
+  // Drohnen: feste Anzahl pro Sorte (0 = normal wie im Spiel)
+  var MAX_DROHNEN = 500;
+  globalThis.__naDrones = function (kind, normal) {
+    var n = Math.floor(Number(S.drohnen[kind]) || 0);
+    if (n <= 0 || !active()) return normal;
+    return Math.min(MAX_DROHNEN, n);
   };
   globalThis.__naFree = function (g) {
     if (!S.free) return false;
@@ -238,12 +246,32 @@
     // Drohnen
     var drones = get(function () { return A.drones(); }) || {};
     var dUps = get(function () { return A.droneUps(); }) || {};
-    var dRows = [];
+    var dRows = [
+      el('div', { class: 'sub', text: 'Anzahl = wie viele Drohnen dieser Sorte gleichzeitig fliegen (0 = normal, also 1 + Schwarm-Stufe; höchstens ' + MAX_DROHNEN + '). Gilt beim nächsten Drohnen-Start – oder sofort mit „Drohnen neu starten“. Jede Drohne ist ein eigenes 3D-Modell mit eigener Steuerung: ab etwa 50 pro Sorte kann es ruckeln, mehrere hundert gehen nur auf starken PCs flüssig – lieber langsam hochdrehen.' }),
+      el('div', { class: 'row' }, [
+        el('button', { text: 'Alle auf 10', onclick: function () { Object.keys(drones).forEach(function (k) { S.drohnen[k] = 10; }); used = true; save(); render(); } }),
+        el('button', { text: 'Alle auf 25', onclick: function () { Object.keys(drones).forEach(function (k) { S.drohnen[k] = 25; }); used = true; save(); render(); } }),
+        el('button', { text: 'Alle auf 100', onclick: function () { Object.keys(drones).forEach(function (k) { S.drohnen[k] = 100; }); used = true; save(); render(); } }),
+        el('button', { class: 'red', text: 'Alle normal', onclick: function () { S.drohnen = {}; save(); render(); } }),
+        el('button', { text: 'Drohnen neu starten', onclick: function () {
+          var g = game();
+          try { if (g.run && !g.away && g.state.shipDrones && typeof g.launchDrones === 'function') { g.launchDrones(); } else { alert('Geht nur, während du auf dem Asteroiden bist und die Schiffsdrohnen an sind.'); } } catch (e) { alert('Neustart der Drohnen ging nicht: ' + e.message); }
+        } })
+      ])
+    ];
     Object.keys(drones).forEach(function (id) {
       var d = drones[id], have = (st.drones || []).indexOf(id) >= 0;
+      var anz = el('input', { type: 'number', min: '0', max: String(MAX_DROHNEN), step: '1', value: String(S.drohnen[id] || 0), title: 'Anzahl (0 = normal)' });
+      anz.addEventListener('change', function () {
+        var v = Math.max(0, Math.min(MAX_DROHNEN, Math.round(Number(anz.value) || 0)));
+        anz.value = String(v);
+        if (v > 0) { S.drohnen[id] = v; used = true; } else delete S.drohnen[id];
+        save();
+      });
       dRows.push(el('div', { class: 'row' }, [
         el('span', { class: 'nm', text: label(d) + (have ? ' ✔' : '') }),
-        have ? null : el('button', { text: 'Holen', onclick: function () { giveDrone(id); apply(false); } })
+        have ? null : el('button', { text: 'Holen', onclick: function () { giveDrone(id); apply(false); } }),
+        el('span', { text: 'Anzahl' }), anz
       ]));
       if (have && dUps[id]) {
         if (!st.droneUps) st.droneUps = {};
