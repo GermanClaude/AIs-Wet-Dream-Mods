@@ -219,3 +219,21 @@ dahinter bjustincobb Tag 6.
 - Neue Zeile Lage pruefen: Schiff-Deck geladen / Lander bereit + Host/Gast.
 - Patch 94524 Bytes, sha256 f9ce5ba5..., app.asar 620.606.647 Bytes, Katalog-Commit 0c29e5d,
   Manager-Zustand 1.5.29. Live noch nicht getestet (Spiel lief).
+
+
+## 1.5.30 - Seil zum Lander: unbegrenzt und blitzschnell
+
+- Spielcode: `startTether()` prueft `stats.tether` (0 = kein Seil) und `tetherFar()`
+  (`tetherFrom.distanceTo(tetherEnd) > stats.tetherRange`). `pull(path)` setzt
+  `seconds = Math.max(2, Weg / stats.tether)`; `updateTether` laeuft mit `n.t += dt/seconds`.
+- Cheat `S.seil`: in `tick`/`toggle` jeden Frame `stats.tetherRange = 1e9`,
+  `stats.tether = 5000`, und ein laufendes Seil (`run.tether.seconds`) auf 0,6 s kappen
+  -> Rueckfahrt unter einer Sekunde statt 30 s, kein "ausserhalb der Reichweite" mehr.
+  Abschalten rechnet `g.stats = g.shiftStats()` neu.
+- Zusaetzlich "SOFORT ZUM LANDER" (Knopf + Taste F7): ruft die Spiel-Funktion
+  `spawnAtLander()` (setzt den Spieler 4,6 m vor den Lander, richtet die Blickachse aus),
+  danach `player.vel = 0` und ein laufendes Seil loeschen. Das geht aus jeder Entfernung
+  und in jeder Lage - auch wenn die Wegsuche des Seils ("Tether: kein Weg durch") scheitert.
+- "Lage" zeigt Reichweite, Tempo und Entfernung zum Lander.
+- Patch 98343 Bytes, sha256 28a8668e..., app.asar 627.789.752 Bytes,
+  Katalog-Commit 0713e18, Manager-Zustand 1.5.30. Live noch nicht getestet.
