@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('awd', {
     dateienWaehlen: rufe('admin:dateien-waehlen'),
     veroeffentlichen: rufe('admin:veroeffentlichen'),
     verstecken: rufe('admin:verstecken'),
+    bildSetzen: rufe('admin:bild-setzen'),
     bearbeiten: rufe('admin:bearbeiten'),
     loeschen: rufe('admin:loeschen'),
     spielSpeichern: rufe('admin:spiel-speichern'),

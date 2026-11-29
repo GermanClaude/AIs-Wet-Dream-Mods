@@ -362,7 +362,7 @@ async function starteExe(modId, pfad) {
 
 // ---------- Admin ----------
 function neuesFormular() {
-  return { modId: '', spiel: '', name: '', version: '1.0.0', kategorie: 'mod', beschreibung: '', nurEinzelspieler: false, abhaengigkeiten: [], dateien: [], bild: null };
+  return { modId: '', spiel: '', name: '', version: '1.0.0', kategorie: 'mod', beschreibung: '', nurEinzelspieler: false, abhaengigkeiten: [], dateien: [], bild: null, bildUrl: null };
 }
 function neuesSpielFormular() { return { id: '', name: '', steam: '', ordner: '', exe: '', ziele: '', hinweis: '', epicNamen: '', gogNamen: '' }; }
 
@@ -443,7 +443,7 @@ function zielOptionen(sp) {
 }
 
 function modVorlage(m) {
-  Object.assign(F, { modId: m.id, spiel: m.spiel, name: m.name, version: naechsteVersion(m.version), kategorie: m.kategorie, beschreibung: m.beschreibung || '', nurEinzelspieler: !!m.nurEinzelspieler, abhaengigkeiten: [...(m.abhaengigkeiten || [])] });
+  Object.assign(F, { modId: m.id, spiel: m.spiel, name: m.name, version: naechsteVersion(m.version), kategorie: m.kategorie, beschreibung: m.beschreibung || '', nurEinzelspieler: !!m.nurEinzelspieler, abhaengigkeiten: [...(m.abhaengigkeiten || [])], bild: null, bildUrl: m.bild || null });
   F.vorlageDateien = (m.dateien || []).map((d) => ({ name: d.name, art: d.art, ziel: d.ziel, ausfuehren: d.ausfuehren, ersteEbeneUeberspringen: d.ersteEbeneUeberspringen }));
 }
 
@@ -516,7 +516,12 @@ function adminUpload() {
     zeichneNeu();
   } }, '+ Dateien hinzufügen');
 
-  const bildKnopf = h('button', { class: 'knopf', onclick: async () => { const b = await ruf(awd.admin.dateienWaehlen('bild')); if (b[0]) { F.bild = b[0]; zeichneNeu(); } } }, F.bild ? `Bild: ${F.bild.name}` : 'Vorschaubild wählen (optional)');
+  const bildKnopf = bildWahl({
+    quelle: F.bild ? F.bild.vorschau : F.bildUrl,
+    name: F.bild ? F.bild.name : (F.bildUrl ? 'aktuelles Bild' : null),
+    waehle: async () => { const b = await ruf(awd.admin.dateienWaehlen('bild')); if (b[0]) { F.bild = b[0]; zeichneNeu(); } },
+    entferne: () => { F.bild = null; F.bildUrl = null; zeichneNeu(); },
+  });
 
   const senden = h('button', { class: 'knopf haupt-k' }, F.modId ? `Version ${F.version} veröffentlichen` : 'Veröffentlichen');
   senden.addEventListener('click', async () => {
@@ -531,6 +536,7 @@ function adminUpload() {
         nurEinzelspieler: F.nurEinzelspieler, abhaengigkeiten: F.abhaengigkeiten,
         dateien: F.dateien.map((d) => ({ id: d.id, art: d.art, ziel: d.ziel, ausfuehren: d.art === 'exe' ? d.ausfuehren : undefined, ersteEbeneUeberspringen: d.ersteEbeneUeberspringen })),
         bildId: F.bild ? F.bild.id : null,
+        bildUrl: F.bild ? null : F.bildUrl,
       }));
       toast(`„${F.name}“ ist online!`, 'gut');
       const spiel = F.spiel;
@@ -551,7 +557,8 @@ function adminUpload() {
       feld('Einzelspieler', h('label', { class: 'haken' }, einzel, 'Nur Einzelspieler/Offline (zeigt Nutzern eine Bann-Warnung)')),
       feld('Beschreibung', eingabe(F, 'beschreibung', { mehrzeilig: true, placeholder: 'Was macht die Mod? Wie benutzt man sie (Tasten, Menü …)? Bekannte Probleme?' }), { voll: true }),
       F.spiel ? feld('Braucht (wird automatisch mitinstalliert)', depBox.childNodes.length ? depBox : h('small', {}, 'Noch keine anderen Mods für dieses Spiel.'), { voll: true }) : null,
-      h('div', { class: 'feld voll' }, h('label', {}, 'Dateien'), h('div', { class: 'uploads' }, dateiZeilen.length ? dateiZeilen : h('small', { style: { color: 'var(--leise)' } }, 'Noch keine Dateien.')), h('div', { style: { display: 'flex', gap: '8px', marginTop: '6px' } }, dateiKnopf, bildKnopf))),
+      h('div', { class: 'feld voll' }, h('label', {}, 'Dateien'), h('div', { class: 'uploads' }, dateiZeilen.length ? dateiZeilen : h('small', { style: { color: 'var(--leise)' } }, 'Noch keine Dateien.')), h('div', { style: { display: 'flex', gap: '8px', marginTop: '6px' } }, dateiKnopf)),
+      h('div', { class: 'feld voll' }, h('label', {}, 'Vorschaubild (optional)'), bildKnopf)),
     h('div', { class: 'knopfreihe', style: { marginTop: '18px' } }, senden));
 }
 
@@ -572,22 +579,50 @@ function adminVerwalten() {
         h('button', { class: 'knopf gefahr', onclick: async () => { try { setzeZustand(await ruf(awd.admin.loeschen(m.id))); } catch { /* Meldung */ } } }, 'Löschen'))))));
 }
 
+// Vorschaubild mit Ändern/Entfernen
+function bildWahl({ quelle, name, waehle, entferne }) {
+  return h('div', { class: 'bildwahl' },
+    quelle ? h('img', { src: quelle, alt: '', onerror: (e) => e.target.replaceWith(h('div', { class: 'leerbild' }, 'Bild nicht ladbar')) }) : h('div', { class: 'leerbild' }, 'Kein Bild'),
+    h('div', { class: 'bildinfo' },
+      name ? h('small', {}, name) : null,
+      h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+        h('button', { class: 'knopf', onclick: waehle }, quelle ? 'Bild ändern' : 'Bild wählen'),
+        quelle ? h('button', { class: 'knopf gefahr', onclick: entferne }, 'Bild entfernen') : null)));
+}
+
 function bearbeiteMod(m) {
   const d = { name: m.name, beschreibung: m.beschreibung || '' };
   const kat = h('select', {}, Object.entries(S.kategorien).map(([k, t]) => h('option', { value: k }, t)));
   kat.value = m.kategorie;
   const einzel = h('input', { type: 'checkbox', checked: m.nurEinzelspieler });
+  const b = { aktion: null, datei: null }; // aktion: null = unverändert, 'neu', 'weg'
+  const bildPlatz = h('div');
+  const zeigeBild = () => {
+    leeren(bildPlatz).append(bildWahl({
+      quelle: b.aktion === 'neu' ? b.datei.vorschau : b.aktion === 'weg' ? null : m.bild,
+      name: b.aktion === 'neu' ? b.datei.name : (b.aktion !== 'weg' && m.bild ? 'aktuelles Bild' : null),
+      waehle: async () => { const x = await ruf(awd.admin.dateienWaehlen('bild')); if (x[0]) { b.aktion = 'neu'; b.datei = x[0]; zeigeBild(); } },
+      entferne: () => { b.aktion = m.bild ? 'weg' : null; b.datei = null; zeigeBild(); },
+    }));
+  };
+  zeigeBild();
   dialog([
     h('div', { class: 'dkopf' }, h('h2', {}, `${m.name} bearbeiten`), h('button', { class: 'mini x', onclick: schliesseDialog }, '✕')),
     h('div', { class: 'dinhalt' },
       h('div', { class: 'formular' },
         feld('Name', eingabe(d, 'name')), feld('Kategorie', kat),
         feld('Beschreibung', eingabe(d, 'beschreibung', { mehrzeilig: true }), { voll: true }),
-        h('label', { class: 'haken feld voll' }, einzel, 'Nur Einzelspieler')),
+        h('label', { class: 'haken feld voll' }, einzel, 'Nur Einzelspieler'),
+        feld('Vorschaubild', bildPlatz, { voll: true })),
       h('div', { class: 'knopfreihe', style: { marginTop: '16px' } },
         h('button', { class: 'knopf', onclick: schliesseDialog }, 'Abbrechen'),
         h('button', { class: 'knopf haupt-k', onclick: async () => {
-          try { setzeZustand(await ruf(awd.admin.bearbeiten(m.id, { name: d.name, beschreibung: d.beschreibung, kategorie: kat.value, nurEinzelspieler: einzel.checked }))); schliesseDialog(); toast('Gespeichert.', 'gut'); } catch { /* Meldung */ }
+          try {
+            setzeZustand(await ruf(awd.admin.bearbeiten(m.id, { name: d.name, beschreibung: d.beschreibung, kategorie: kat.value, nurEinzelspieler: einzel.checked })));
+            if (b.aktion === 'neu') setzeZustand(await ruf(awd.admin.bildSetzen(m.id, b.datei.id)));
+            if (b.aktion === 'weg') setzeZustand(await ruf(awd.admin.bildSetzen(m.id, null)));
+            schliesseDialog(); toast('Gespeichert.', 'gut');
+          } catch { /* Meldung */ }
         } }, 'Speichern'))),
   ]);
 }

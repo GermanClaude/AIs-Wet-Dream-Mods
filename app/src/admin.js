@@ -216,7 +216,7 @@ class Admin {
       }
       let bild = e.bildUrl || null;
       if (e.bildPfad && fs.existsSync(e.bildPfad)) {
-        const a = await this.ladeAssetHoch(release.id, e.bildPfad, `vorschau-${assetName(e.bildPfad)}`, () => {});
+        const a = await this.ladeAssetHoch(release.id, e.bildPfad, `vorschau-${Date.now()}-${assetName(e.bildPfad)}`, () => {});
         bild = a.browser_download_url;
       }
       beiFortschritt({ schritt: 'katalog' });
@@ -242,6 +242,47 @@ class Admin {
       try { await this.gh('DELETE', `/repos/${owner}/${repo}/git/refs/tags/${encodeURIComponent(tag)}`); } catch { /* egal */ }
       throw err;
     }
+  }
+
+  // Löscht eine Datei (z. B. ein altes Vorschaubild) aus ihrem Release – nur wenn sie in DIESEM Repo liegt.
+  async loescheAssetPerUrl(url) {
+    const { owner, repo } = this.config;
+    const m = String(url || '').match(/\/releases\/download\/([^/]+)\/([^/?#]+)$/);
+    if (!m) return false;
+    const unserRepo = String(url).toLowerCase().includes(`/${owner}/${repo}/`.toLowerCase());
+    if (!unserRepo) return false;
+    const tag = decodeURIComponent(m[1]);
+    const name = decodeURIComponent(m[2]);
+    try {
+      const rel = await this.gh('GET', `/repos/${owner}/${repo}/releases/tags/${encodeURIComponent(tag)}`);
+      const asset = (rel.assets || []).find((a) => a.name === name);
+      if (!asset) return false;
+      await this.gh('DELETE', `/repos/${owner}/${repo}/releases/assets/${asset.id}`);
+      return true;
+    } catch { return false; }
+  }
+
+  // Vorschaubild ändern (bildPfad) oder entfernen (null).
+  async setzeBild(modId, bildPfad) {
+    const { katalog } = await this.holeKatalog();
+    const m = katalog && katalog.mods.find((x) => x.id === modId);
+    if (!m) throw new Error('Mod nicht im Katalog.');
+    let neu = null;
+    if (bildPfad) {
+      if (!fs.existsSync(bildPfad)) throw new Error('Bilddatei nicht gefunden.');
+      if (!m.release || !m.release.id) throw new Error('Diese Mod hat kein Release – Bild bitte über „Neue Version“ hochladen.');
+      const a = await this.ladeAssetHoch(m.release.id, bildPfad, `vorschau-${Date.now()}-${assetName(bildPfad)}`, () => {});
+      neu = a.browser_download_url;
+    }
+    const altesBild = m.bild || null;
+    const k = await this.aendereKatalog(`${neu ? 'Neues Vorschaubild' : 'Vorschaubild entfernt'}: ${modId}`, (kat) => {
+      const x = kat.mods.find((y) => y.id === modId);
+      if (!x) throw new Error('Mod nicht im Katalog.');
+      x.bild = neu;
+    });
+    // Altes Bild nur löschen, wenn es keine andere Mod mehr benutzt.
+    if (altesBild && altesBild !== neu && !k.mods.some((x) => x.bild === altesBild)) await this.loescheAssetPerUrl(altesBild);
+    return k;
   }
 
   async setzeVersteckt(modId, versteckt) {

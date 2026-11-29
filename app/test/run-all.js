@@ -208,6 +208,26 @@ function schnappschuss(ordner) {
   });
 
   console.log('\nAdmin-Verwaltung:');
+  await test('Vorschaubild: setzen, ersetzen (altes wird gelöscht), bei neuer Version behalten, entfernen', async () => {
+    const png = path.join(quellen, 'bild.png'); fs.writeFileSync(png, 'PNG1');
+    const png2 = path.join(quellen, 'bild2.png'); fs.writeFileSync(png2, 'PNG2');
+    const anzahl = () => mock.zustand.dateien.size;
+    let k = await admin.setzeBild('hogwarts-legacy/umhang', png);
+    const url1 = k.mods.find((m) => m.id === 'hogwarts-legacy/umhang').bild;
+    assert.match(url1, /vorschau-/);
+    assert.equal(await (await fetch(url1)).text(), 'PNG1');
+    const vorher = anzahl();
+    k = await admin.setzeBild('hogwarts-legacy/umhang', png2);
+    const url2 = k.mods.find((m) => m.id === 'hogwarts-legacy/umhang').bild;
+    assert.notEqual(url1, url2);
+    assert.equal(anzahl(), vorher, 'altes Bild muss gelöscht sein');
+    assert.equal((await fetch(url1)).status, 404);
+    k = await admin.veroeffentliche({ spiel: 'hogwarts-legacy', modId: 'hogwarts-legacy/umhang', name: 'Umhang', version: '1.0.1', kategorie: 'mod', bildUrl: url2, dateien: [{ pfad: pakZip, ziel: '@paks', ersteEbeneUeberspringen: true }] });
+    assert.equal(k.mods.find((m) => m.id === 'hogwarts-legacy/umhang').bild, url2, 'Bild bleibt bei neuer Version');
+    k = await admin.setzeBild('hogwarts-legacy/umhang', null);
+    assert.equal(k.mods.find((m) => m.id === 'hogwarts-legacy/umhang').bild, null);
+    assert.equal((await fetch(url2)).status, 404);
+  });
   await test('Verstecken blendet für Nutzer aus', async () => {
     await admin.setzeVersteckt('hogwarts-legacy/boese', true);
     await katalog.laden();

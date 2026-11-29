@@ -24,7 +24,7 @@ function starteMock({ port = 0 } = {}) {
       res.writeHead(200, { 'Content-Type': 'text/plain' });
       return res.end(zustand.katalog);
     }
-    if (req.method === 'GET' && (m = p.match(/^\/dl\/([^/]+)\/([^/]+)$/))) {
+    if (req.method === 'GET' && (m = p.match(/^\/[^/]+\/[^/]+\/releases\/download\/([^/]+)\/([^/]+)$/))) {
       const d = zustand.dateien.get(`${m[1]}/${m[2]}`);
       if (!d) return json(res, 404, { message: 'Not Found' });
       res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': d.length });
@@ -76,9 +76,17 @@ function starteMock({ port = 0 } = {}) {
     if (req.method === 'DELETE' && (m = p.match(/^\/api\/repos\/[^/]+\/[^/]+\/releases\/(\d+)$/))) {
       const r = zustand.releases.get(Number(m[1]));
       if (!r) return json(res, 404, { message: 'Not Found' });
-      for (const a of r.assets) zustand.dateien.delete(`${r.tag_name}/${a}`);
+      for (const a of r.assets) zustand.dateien.delete(`${r.tag_name}/${a.name}`);
       zustand.releases.delete(r.id);
       res.writeHead(204); return res.end();
+    }
+    if (req.method === 'DELETE' && (m = p.match(/^\/api\/repos\/[^/]+\/[^/]+\/releases\/assets\/(\d+)$/))) {
+      if (!schreiben) return json(res, 403, { message: 'Forbidden' });
+      for (const r of zustand.releases.values()) {
+        const i = r.assets.findIndex((a) => a.id === Number(m[1]));
+        if (i >= 0) { zustand.dateien.delete(`${r.tag_name}/${r.assets[i].name}`); r.assets.splice(i, 1); res.writeHead(204); return res.end(); }
+      }
+      return json(res, 404, { message: 'Not Found' });
     }
     if (req.method === 'DELETE' && p.match(/^\/api\/repos\/[^/]+\/[^/]+\/git\/refs\/tags\//)) { res.writeHead(204); return res.end(); }
 
@@ -90,8 +98,10 @@ function starteMock({ port = 0 } = {}) {
       const daten = await body(req);
       if (Number(req.headers['content-length']) !== daten.length) return json(res, 400, { message: 'length mismatch' });
       zustand.dateien.set(`${r.tag_name}/${name}`, daten);
-      r.assets.push(name);
-      return json(res, 201, { name, size: daten.length, browser_download_url: `${basis}/dl/${encodeURIComponent(r.tag_name)}/${encodeURIComponent(name)}` });
+      if (r.assets.some((a) => a.name === name)) return json(res, 422, { message: 'already_exists' });
+      const asset = { id: zustand.naechsteId++, name, size: daten.length, browser_download_url: `${basis}/GermanClaude/AIs-Wet-Dream-Mods/releases/download/${encodeURIComponent(r.tag_name)}/${encodeURIComponent(name)}` };
+      r.assets.push(asset);
+      return json(res, 201, asset);
     }
 
     json(res, 404, { message: `Mock kennt ${req.method} ${p} nicht` });

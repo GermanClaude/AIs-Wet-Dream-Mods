@@ -187,3 +187,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .marke.kosmetik { color: #f9a8d4; }
 .feld small a, .infobox a { color: #c4b5fd; }
+.bildwahl { display: flex; gap: 14px; align-items: center; }
+.bildwahl img, .bildwahl .leerbild { width: 176px; height: 88px; border-radius: 10px; object-fit: cover; border: 1px solid var(--linie); flex: none; }
+.bildwahl .leerbild { display: grid; place-items: center; color: var(--leise); font-size: 12px; background: var(--bg); border-style: dashed; }
+.bildwahl .bildinfo { display: grid; gap: 8px; }
+.bildwahl small { color: var(--leise); }

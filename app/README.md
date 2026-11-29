@@ -69,6 +69,9 @@ Admin → **Mod hochladen**: Spiel wählen, Name, Version, Kategorie, Beschreibu
 
 Neue Version: Admin → Mods verwalten → **Neue Version**. Nutzer sehen dann „Update“.
 
+**Vorschaubilder** ändern oder löschen: Admin → Mods verwalten → **Bearbeiten**. Das alte Bild wird dabei auf GitHub
+mitgelöscht. Bei einer neuen Version bleibt das bisherige Bild, solange du kein anderes wählst.
+
 ## Regeln (bitte einhalten)
 
 - **Keine Cheats für Online-Spiele.** Das schadet anderen Spielern und bringt deine Nutzer in Bann-Gefahr. Für Online-Spiele
@@ -125,7 +128,7 @@ erzeugen (Dateien als Release-Assets hochladen, dann den Eintrag ergänzen).
 ```bash
 cd app
 npm install
-npm test                                  # 26 End-to-End-Tests gegen einen nachgebauten GitHub-Server
+npm test                                  # 27 End-to-End-Tests gegen einen nachgebauten GitHub-Server
 npm start                                 # App starten (echter Katalog)
 node test/mock-github.js                  # Test-Server; die ausgegebenen AWD_*-Variablen setzen, dann npm start
 npm run dist:win                          # Windows-Installer + portable .exe nach dist/

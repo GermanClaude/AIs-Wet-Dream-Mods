@@ -42,7 +42,7 @@ function steamSpiel(steam, appid, name, ordner, dateien) {
   await admin.einrichten({ token: 'gut-token', passwort: PASS });
   const lade = (e) => admin.veroeffentliche(e);
   await lade({ spiel: 'hogwarts-legacy', spielName: 'Hogwarts Legacy', name: 'UE4SS', version: '3.0.1', kategorie: 'loader', beschreibung: 'Der Mod-Loader für Unreal-Engine-Spiele. Wird von Lua-Mods und Cheat-Menüs gebraucht und automatisch mitinstalliert.', dateien: [{ pfad: zip(path.join(q, 'UE4SS.zip'), { 'dwmapi.dll': 'a', 'ue4ss/UE4SS.dll': 'b' }), ziel: '@win64' }] });
-  await lade({ spiel: 'hogwarts-legacy', spielName: 'Hogwarts Legacy', name: 'Zauberer-Menü', version: '1.2.0', kategorie: 'cheat', nurEinzelspieler: true, abhaengigkeiten: ['hogwarts-legacy/ue4ss'], beschreibung: 'Cheat-Menü mit F6: unendlich Gesundheit, keine Abklingzeiten, Galleonen hinzufügen, Zeit vorspulen.\n\nNur für den Einzelspieler.', dateien: [{ pfad: zip(path.join(q, 'Zauberer-Menue.zip'), { 'ZaubererMenue/Scripts/main.lua': '--' }), ziel: '@ue4ss-mods' }] });
+  await lade({ spiel: 'hogwarts-legacy', spielName: 'Hogwarts Legacy', name: 'Zauberer-Menü', version: '1.2.0', kategorie: 'cheat', nurEinzelspieler: true, bildPfad: path.join(__dirname, '..', 'build', 'icon.png'), abhaengigkeiten: ['hogwarts-legacy/ue4ss'], beschreibung: 'Cheat-Menü mit F6: unendlich Gesundheit, keine Abklingzeiten, Galleonen hinzufügen, Zeit vorspulen.\n\nNur für den Einzelspieler.', dateien: [{ pfad: zip(path.join(q, 'Zauberer-Menue.zip'), { 'ZaubererMenue/Scripts/main.lua': '--' }), ziel: '@ue4ss-mods' }] });
   await lade({ spiel: 'hogwarts-legacy', spielName: 'Hogwarts Legacy', name: 'Koop-Prototyp', version: '0.1.0', kategorie: 'multiplayer', abhaengigkeiten: ['hogwarts-legacy/ue4ss'], beschreibung: 'Frühe Testfassung: zwei Spieler sehen sich gegenseitig in der Welt (noch ohne Kämpfe).', dateien: [{ pfad: zip(path.join(q, 'Koop.zip'), { 'Koop/Scripts/main.lua': '--' }), ziel: '@ue4ss-mods' }] });
   await lade({ spiel: 'hogwarts-legacy', spielName: 'Hogwarts Legacy', name: 'Schärfere Schatten', version: '1.0.0', kategorie: 'grafik', beschreibung: 'Bessere Schatten und weniger Kantenflimmern über eine Engine.ini.', dateien: [{ pfad: zip(path.join(q, 'Schatten.zip'), { 'Engine.ini': '[x]' }) }] });
   await lade({ spiel: 'bannerlord', spielName: 'Mount & Blade II: Bannerlord', name: 'Kampagnen-Helfer', version: '2.0.0', kategorie: 'cheat', nurEinzelspieler: true, beschreibung: 'Mehr Einfluss, schnellere Schmiede und Truppen-Erfahrung – nur in der Kampagne.', dateien: [{ pfad: zip(path.join(q, 'Helfer.zip'), { 'KampagnenHelfer/SubModule.xml': '<x/>' }), ziel: '@module' }] });
@@ -94,6 +94,12 @@ function steamSpiel(steam, appid, name, ordner, dateien) {
 
   await win.click('.tabs button:has-text("Mods verwalten")');
   await bild('8-admin-verwalten');
+  await win.click('tr:has-text("Zauberer-Menü") button:has-text("Bearbeiten")');
+  await win.waitForSelector('.dialog .bildwahl img');
+  await bild('8b-bearbeiten-bild');
+  await win.click('.dialog button:has-text("Bild entfernen")');
+  await bild('8c-bild-entfernt');
+  await win.click('.dialog button:has-text("Abbrechen")');
   await win.click('.tabs button:has-text("Spiele")');
   await bild('9-admin-spiele');
 

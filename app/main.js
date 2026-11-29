@@ -154,7 +154,11 @@ function registriereIpc() {
     return r.filePaths.map((p) => {
       const id = crypto.randomBytes(8).toString('hex');
       gewaehlteDateien.set(id, p);
-      return { id, name: path.basename(p), groesse: fs.statSync(p).size };
+      const groesse = fs.statSync(p).size;
+      if (bild && groesse > 10 * 1024 * 1024) throw new Error('Vorschaubild bitte unter 10 MB.');
+      const typ = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }[path.extname(p).toLowerCase()];
+      const vorschau = bild && typ ? `data:${typ};base64,${fs.readFileSync(p).toString('base64')}` : null;
+      return { id, name: path.basename(p), groesse, vorschau };
     });
   });
   handle('admin:veroeffentlichen', exklusiv(async (form) => {
@@ -171,6 +175,12 @@ function registriereIpc() {
     katalog.setze(k);
     return zustand();
   }));
+  handle('admin:bild-setzen', async (modId, bildId) => {
+    let p = null;
+    if (bildId) { p = gewaehlteDateien.get(bildId); if (!p) throw new Error('Bild bitte neu auswählen.'); }
+    katalog.setze(await admin.setzeBild(modId, p));
+    return zustand();
+  });
   handle('admin:verstecken', async (modId, v) => { katalog.setze(await admin.setzeVersteckt(modId, v)); return zustand(); });
   handle('admin:bearbeiten', async (modId, felder) => { katalog.setze(await admin.bearbeite(modId, felder)); return zustand(); });
   handle('admin:loeschen', async (modId) => {
