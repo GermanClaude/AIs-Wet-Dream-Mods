@@ -237,3 +237,28 @@ dahinter bjustincobb Tag 6.
 - "Lage" zeigt Reichweite, Tempo und Entfernung zum Lander.
 - Patch 98343 Bytes, sha256 28a8668e..., app.asar 627.789.752 Bytes,
   Katalog-Commit 0713e18, Manager-Zustand 1.5.30. Live noch nicht getestet.
+
+## 1.5.31 - Tasten frei belegbar + Kombi, Koop: alle rauswerfen
+
+- **Tastenbelegung** (Reiter Mehr, Sektion "Tasten selbst belegen"): jede Aktion liegt in
+  `S.tasten` (localStorage `na-cheat-v1`); fehlt ein Eintrag, gilt `TASTEN_STD`.
+  Aktionen: alles, putzen, lander, sieg, tag1, tag5, tag10, raus. Getroffen wird immer
+  `e.code` (F7, KeyG, Digit1 …) – unabhaengig von Shift/AltGr/Layout.
+  "Taste festlegen" setzt `tasteFangen = {ziel, meld}`; der erste keydown (Capture auf
+  window, vor allen anderen) speichert den Code, Esc bricht ab.
+  Standard: F4 alles · F6 alles putzen · F7 Lander · F8 Sieg jetzt · F9 Tag 10 + Sieg ·
+  F10 Tag 1 + Sieg. Tag 5 und "raus" absichtlich ohne Taste.
+- **Kombi-Taste** (Sektion "Eine Taste, alles zusammen"): `S.kombi = {taste, an, was[]}`;
+  eine Taste fuehrt die gewaehlten Aktionen nacheinander aus (`kombiLauf`).
+  "Alle rauswerfen" ist aus der Kombi ausgeschlossen (Unfallschutz).
+- **Koop: alle rauswerfen** (Reiter Koop, Sektion "Koop: alle rauswerfen"):
+  Das Spiel hat eine echte Kick-Bruecke `window.naCoop.kick(id)` (preload, IPC
+  `coop:kick` -> Main `kick(id)`), die nur der Host benutzen darf. `kick` schickt
+  `CONTROL_KICKED` an den Gast und schliesst die Verbindung; Freunde landen in `turned`
+  (duerfen wieder rein), alle anderen in `banned` (`banData`).
+  Wir lesen die Leute aus `naCoop.status().peers` (`koopLeute`), filtern Bots (`bot:`) und
+  rufen `kick` je Person. "Alle wieder zulassen" nutzt `naCoop.unkick(id)` auf `status.kicked`,
+  "Wer ist da?" zeigt die Lobby. Als Gast meldet der Cheat sauber "nur der Host".
+- Patch 111894 Bytes, sha256 5e9e3162..., app.asar 634986173 Bytes,
+  Katalog-Commit 77fd891, Manager-Zustand 1.5.31. Live noch nicht getestet
+  (Spiel lief beim Einspielen; Master beendet und startet selbst).
