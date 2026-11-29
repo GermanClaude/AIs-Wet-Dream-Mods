@@ -14,7 +14,8 @@
    1.5.8: Maus-Fang des Spiels (Pointer Lock) wird abgeschaltet, solange das Menue
    offen ist - vorher gingen Klicks im Hub am Menue vorbei ins Spiel.
    1.5.7: Panel nimmt wieder Klicks an (pointer-events), bleibt im Vordergrund und
-   hat Tastenkuerzel: F9 = Tag 5 + Sieg, F10 = Tag 1 + Sieg, F8 = Sieg jetzt.
+   hat Tastenkuerzel: F9 = Tag 10 + Sieg, F10 = Tag 1 + Sieg, F8 = Sieg jetzt.
+  1.5.20: F9 und neuer Knopf setzen Tag 10 + Sieg (auf Wunsch: "in 10 Tagen geschafft").
    Knopf "AUF PLATZ 1 (Tag 5 + Sieg)".
    1.5.6: Ein-Klick-Knopf "Auf Platz 1" (Tag 1 + Sieg) in der Sektion Tag & Rangliste.
    1.5.5: Neue Sektion "Tag & Rangliste" - Tag setzen und "Sieg jetzt".
@@ -672,6 +673,9 @@
         el('button', { text: 'Tag 90', onclick: function () { tagSetzen(90); } })
       ]),
       el('div', { class: 'row' }, [
+        el('button', { text: 'AUF PLATZ 1 (Tag 10 + Sieg)', onclick: function () { setzeTagUndSieg(10); } })
+      ]),
+      el('div', { class: 'row' }, [
         el('button', { text: 'AUF PLATZ 1 (Tag 5 + Sieg)', onclick: function () { setzeTagUndSieg(5); } })
       ]),
       el('div', { class: 'row' }, [
@@ -686,6 +690,7 @@
       el('div', { class: 'sub', text: 'So funktioniert die Rangliste: „Abschlusstag“ zählt aufsteigend (Tag 1 = Platz 1, Tag 90 = weit unten), erlaubt sind nur 1–90. „Beste Schicht“ zählt absteigend (mehr m³ = besser). „Spielzeit“ läuft ebenfalls aufsteigend. Nichts eingetragen wird im Modus „Entspannt“ und im Nachspiel/Vertragsmodus. Wichtig: Die Werte gehen an die öffentliche Steam-Bestenliste, also für andere sichtbar.' })
     ]));
     HOT = {
+      tag10: function () { setzeTagUndSieg(10); },
       tag1: function () { setzeTagUndSieg(1); },
       tag3: function () { setzeTagUndSieg(3); },
       tag5: function () { setzeTagUndSieg(5); },
@@ -891,7 +896,7 @@
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.repeat) return;
     if (!panel || panel.hidden) toggle();
-    if (c === 'F9') hotkey('tag5');
+    if (c === 'F9') hotkey('tag10');
     else if (c === 'F10') hotkey('tag1');
     else if (c === 'F8') hotkey('sieg');
   }, true);

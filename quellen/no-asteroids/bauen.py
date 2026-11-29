@@ -64,8 +64,8 @@ ALT_HAKEN = [
     {'name': 'Alter Haken Werkzeug', 'regex': True, 'alle': True, 'pflicht': False,
      # faengt auch die kaputte 1.5.18-Fassung ab (Block-Pfeil direkt vor ?? ergibt
      # "Unexpected token '?'" - der Anhang ??<fallback> wird mitgenommen und zurueckgegeben)
-     'suche': r'([\w$]+)=e=>\{let _d=([\w$]+)\.find\(([\w$]+)=>([\w$]+)\.id===e\);return globalThis\.__naTool\?globalThis\.__naTool\(_d\):_d\}((?:\?\?[\w$.]+(?:\[[^\]]*\])?)?)',
-     'ersatz': r'$1=e=>$2.find($3=>$4.id===e)$5'},
+     'suche': r'([\w$]+)=e=>\{let _d=([\w$]+)\.find\(([\w$]+)=>([\w$]+)\.id===e\)((?:\?\?[\w$.]+(?:\[[^\]]*\])?)?);return globalThis\.__naTool\?globalThis\.__naTool\(_d\):_d\}((?:\?\?[\w$.]+(?:\[[^\]]*\])?)?)',
+     'ersatz': r'$1=e=>$2.find($3=>$4.id===e)$5$6'},
 ]
 
 spec = {
