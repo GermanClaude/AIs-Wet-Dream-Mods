@@ -259,6 +259,10 @@ dahinter bjustincobb Tag 6.
   Wir lesen die Leute aus `naCoop.status().peers` (`koopLeute`), filtern Bots (`bot:`) und
   rufen `kick` je Person. "Alle wieder zulassen" nutzt `naCoop.unkick(id)` auf `status.kicked`,
   "Wer ist da?" zeigt die Lobby. Als Gast meldet der Cheat sauber "nur der Host".
-- Patch 111894 Bytes, sha256 5e9e3162..., app.asar 634986173 Bytes,
-  Katalog-Commit 77fd891, Manager-Zustand 1.5.31. Live noch nicht getestet
-  (Spiel lief beim Einspielen; Master beendet und startet selbst).
+- Rollen-Text: das Spiel meldet als Gast `guest` (nicht `client`) - `rollenName()` uebersetzt
+  host/guest/offline fuer die Meldungen.
+- Patch 112029 Bytes, sha256 ec0f3cdd..., app.asar 642182723 Bytes,
+  Katalog-Commit 09f8d19 (raw-URL geprueft: Bytes + SHA identisch), Manager-Zustand 1.5.31.
+- Hinweis: raw.githubusercontent lieferte fuer den Zwischen-Commit 1a3b3cb kurz ein 404
+  (Negativ-Cache, weil die URL vor dem Push abgerufen wurde) - darum zeigt die URL auf 09f8d19.
+- Live noch nicht getestet (Spiel lief beim Einspielen; Master beendet und startet selbst).
