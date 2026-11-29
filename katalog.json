@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "AIs Wet Dream",
-  "aktualisiert": "2026-11-29T15:57:06.000Z",
+  "aktualisiert": "2026-11-29T16:24:26.000Z",
   "einreichen": null,
   "spiele": [
     {
@@ -17,6 +17,19 @@
         "config": "BepInEx/config"
       },
       "hinweis": "Mods brauchen BepInEx 6 (IL2CPP, Build be.793) im Spielordner. Nur Einzelspieler bzw. Koop unter Freunden.",
+      "epicNamen": [],
+      "gogNamen": []
+    },
+    {
+      "id": "no-asteroids",
+      "name": "No Asteroids",
+      "steam": 5527800,
+      "ordner": [
+        "No Asteroids"
+      ],
+      "exe": "No Asteroids.exe",
+      "ziele": {},
+      "hinweis": "Electron-Spiel: Mods werden als Spiel-Patch in resources/app.asar eingebaut (mit Backup). Nach einem Spiel-Update neu anwenden. Cheats nur alleine/offline.",
       "epicNamen": [],
       "gogNamen": []
     }
@@ -65,6 +78,31 @@
           "groesse": 35433175,
           "sha256": "5bcedb320f27a6c390d5c252cceb2830aee6d87ff0507305472a3cfa6a53228f",
           "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--can-em-all--schichtbetrieb-koop-fuer-bis-zu-4-spieler--v0.3.6/BepInEx-6-IL2CPP-be793.zip"
+        }
+      ]
+    },
+    {
+      "id": "no-asteroids/cheat-menue",
+      "spiel": "no-asteroids",
+      "name": "Cheat-Menü",
+      "version": "1.0.0",
+      "kategorie": "cheat",
+      "beschreibung": "Cheat-Menü für No Asteroids – nur Solo/Offline. Im Spiel mit der Taste Entf öffnen.\n\nFunktionen:\n- Geld setzen, +10.000 / +1 Mio / +100 Mio, „Unendlich Geld“\n- „Gratis kaufen“: Geld wird beim Kaufen nicht abgezogen\n- Metallpreise pro Erz einstellbar von −100 % bis +1000 %\n- Fähigkeiten (Glück, Laderaum, Luft, Jetpack …), Werkzeug-Upgrades (Schlagkraft, Tempo, Radius), Schiffsgeschütze, Sprengladungen und Drohnen frei einstellen oder auf Max\n- Alles freischalten (Werkzeuge, Drohnen, Upgrades)\n- Sobald eine Koop-Lobby offen ist, ist alles gesperrt und wirkt nicht\n- Steam-Erfolge werden nach dem Cheaten gesperrt (im Menü abschaltbar)\n\nTechnik: Die App passt resources/app.asar lokal an und sichert vorher das Original. Deinstallieren legt es zurück. Nach einem Spiel-Update zeigt die App „Spiel-Update: neu anwenden“.\n\nBraucht AIs Wet Dream 0.2.8 oder neuer. Getestet mit No Asteroids 1.0.10.",
+      "autor": "GermanClaude",
+      "nurEinzelspieler": true,
+      "abhaengigkeiten": [],
+      "bild": "https://raw.githubusercontent.com/GermanClaude/AIs-Wet-Dream-Mods/6bfb9ff1edae7af648bc3254a5abd36f8db86b80/quellen/no-asteroids/vorschau.png",
+      "veroeffentlicht": "2026-11-29T16:24:26.000Z",
+      "release": null,
+      "dateien": [
+        {
+          "name": "NoAsteroids-Cheat.asarpatch.json",
+          "art": "asarpatch",
+          "ziel": "@spiel",
+          "ersteEbeneUeberspringen": false,
+          "groesse": 19435,
+          "sha256": "754fe8f6b8f5f9bfc8f2c7cd2c1db1e66f0e967341dcf4528d86d014b5c86a26",
+          "url": "https://raw.githubusercontent.com/GermanClaude/AIs-Wet-Dream-Mods/6bfb9ff1edae7af648bc3254a5abd36f8db86b80/quellen/no-asteroids/NoAsteroids-Cheat.asarpatch.json"
         }
       ]
     }
