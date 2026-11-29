@@ -578,6 +578,50 @@
       pwMeld
     ].concat(pwRows.length ? pwRows : [el('div', { class: 'sub', text: 'Noch kein Passwort gemerkt. Sobald du einer Passwort-Sitzung beitrittst, wird es automatisch gemerkt (Feld verlassen oder auf Beitreten klicken).' }), el('div', { class: 'sub', text: 'Gespeichert wird nur auf diesem PC (localStorage des Spiels), für andere unsichtbar.' })])));
 
+    // ---- Koop: alle Stimmen gleichzeitig regeln ----
+    var stimMeld = el('div', { class: 'sub', text: '' });
+    function koopIds() {
+      var out = [];
+      try {
+        Array.prototype.forEach.call(document.querySelectorAll('#coop button[data-coop="voice"][data-id]'), function (b) {
+          if (b.dataset && b.dataset.id && out.indexOf(b.dataset.id) < 0) out.push(b.dataset.id);
+        });
+      } catch (e) {}
+      return out;
+    }
+    function stimmenAlle(faktor, fest) {
+      var A = null;
+      try { A = globalThis.__naCoop || null; } catch (e) {}
+      if (!A || typeof A.setGain !== 'function') return 'Noch nicht bereit – öffne einmal das Koop-Fenster (ESC → Koop), dann nochmal drücken.';
+      var ids = koopIds();
+      if (!ids.length) return 'Keine Mitspieler in der Stimmen-Liste. Öffne im Koop-Fenster die Crew, damit die Regler da sind.';
+      var zahl = 0;
+      ids.forEach(function (id) {
+        var jetzt = typeof A.gain === 'function' ? Number(A.gain(id)) : 1;
+        if (!isFinite(jetzt)) jetzt = 1;
+        var neu = (fest !== undefined ? fest : jetzt * faktor);
+        neu = Math.max(0, Math.min(2, Math.round(neu * 100) / 100));
+        try { A.setGain(id, neu); zahl++; } catch (e) {}
+      });
+      return zahl + ' Stimme(n) gesetzt – Regler im Koop-Fenster ziehen nach.';
+    }
+    panel.appendChild(section('stimmen', 'Koop: alle Stimmen gleichzeitig', [
+      el('div', { class: 'row' }, [
+        el('button', { text: 'Alle lauter', onclick: function () { stimMeld.style.color = '#86efac'; stimMeld.textContent = stimmenAlle(1.25); } }),
+        el('button', { text: 'Alle leiser', onclick: function () { stimMeld.style.color = '#86efac'; stimMeld.textContent = stimmenAlle(0.8); } }),
+        el('button', { text: 'Alle stumm', onclick: function () {
+          var A = null; try { A = globalThis.__naCoop || null; } catch (e) {}
+          var ids = koopIds();
+          if (!A || !A.setMuted || !ids.length) { stimMeld.style.color = '#fca5a5'; stimMeld.textContent = 'Noch nicht bereit – Koop-Fenster einmal öffnen.'; return; }
+          ids.forEach(function (id) { try { A.setMuted(id, true); } catch (e) {} });
+          stimMeld.style.color = '#86efac'; stimMeld.textContent = 'Alle Mitspieler stumm.';
+        } }),
+        el('button', { class: 'red', text: 'Alle normal', onclick: function () { stimMeld.style.color = '#86efac'; stimMeld.textContent = stimmenAlle(1, 1); } })
+      ]),
+      stimMeld,
+      el('div', { class: 'sub', text: 'Wirkt auf die Crew-Stimmen (0 = aus, 1 = normal, 2 = doppelt so laut). Gilt nur bei dir auf dem Kopfhörer – die anderen hören sich unverändert.' })
+    ]));
+
     // ---- Tag & Rangliste ----
     var dayIn = el('input', { type: 'number', min: '1', max: '9999', step: '1', value: String(st.day) });
     var lageOut = el('div', { class: 'sub', text: '' });

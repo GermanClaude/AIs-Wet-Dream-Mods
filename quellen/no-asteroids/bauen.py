@@ -124,6 +124,13 @@ spec = {
                 {'name': 'Koop-Wartezeiten', 'regex': True, 'pflicht': False,
                  'suche': r'closed:12e4,full:3e4',
                  'ersatz': 'closed:0,full:0'},
+                # 1.5.22: Zugriff auf die Koop-Aktionen (Stimmen-Lautstaerke) nach draussen legen.
+                {'name': 'Koop-Aktionen greifbar', 'regex': False, 'pflicht': False,
+                 'suche': 'constructor(e){this.actions=e,this.el.id=`coop`',
+                 'ersatz': 'constructor(e){globalThis.__naCoop=e,this.actions=e,this.el.id=`coop`'},
+                {'name': 'Koop-Stimmen merken', 'regex': False, 'pflicht': False,
+                 'suche': 'setGain:(e,t)=>this.voice?.setGain(e,t)',
+                 'ersatz': 'setGain:(e,t)=>{globalThis.__naCoop=this;return this.voice?.setGain(e,t)}'},
             ],
         },
     ],
