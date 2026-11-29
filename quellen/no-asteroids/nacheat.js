@@ -192,25 +192,53 @@
   function label(d) { var n = nameOf(d); return (n === d.id && LABELS[d.id]) ? LABELS[d.id] : n; }
 
   // ---- Oberflaeche ----
+  // 1.5.27: echtes Fenster mit Reitern (Tabs), verschiebbar, in der Groesse aenderbar.
+  // Die Schrift wird im Panel selbst gesetzt (der <style> haengt IM Panel, dadurch steht er
+  // im Dokument hinter allen Spiel-Styles und gewinnt) - die Spiel-Schrift kennt keine Umlaute.
   var css = '' +
-    '#nacheat{position:fixed;top:4vh;right:2vw;width:min(560px,94vw);max-height:92vh;overflow:auto;z-index:2147483647;' +
-    'pointer-events:auto !important;background:rgba(12,16,24,.97);color:#e8eef7;font:14px/1.35 system-ui,Segoe UI,sans-serif;border:1px solid #3b82f6;' +
-    'border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.6);padding:12px 14px;user-select:none}' +
-    '#nacheat[hidden]{display:none}#nacheat h2{margin:0 0 4px;font-size:18px;color:#93c5fd}' +
-    '#nacheat .sub{color:#94a3b8;font-size:12px;margin-bottom:8px}' +
-    '#nacheat details{border-top:1px solid #1e293b;padding:6px 0}#nacheat summary{cursor:pointer;font-weight:600;color:#bfdbfe}' +
-    '#nacheat .row{display:flex;align-items:center;gap:6px;margin:4px 0}#nacheat .row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-    '#nacheat button{background:#1e3a8a;color:#fff;border:0;border-radius:6px;padding:4px 9px;cursor:pointer;font:inherit}' +
-    '#nacheat button:hover{background:#2563eb}#nacheat button.red{background:#7f1d1d}#nacheat button.red:hover{background:#b91c1c}' +
-    '#nacheat input[type=number]{width:92px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:6px;padding:3px 6px;font:inherit}' +
-    '#nacheat input[type=range]{flex:1.3}#nacheat .pct{width:58px;text-align:right;font-variant-numeric:tabular-nums}' +
-    '#nacheat .lv{width:62px;text-align:center;font-variant-numeric:tabular-nums}#nacheat label.tg{display:flex;gap:6px;align-items:center;margin:4px 0;cursor:pointer}' +
-    '#nacheat input[type=text]{width:120px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:6px;padding:3px 6px;font:inherit}' +
-    '#nacheat .warn{background:#7f1d1d;padding:8px;border-radius:8px;margin:6px 0}#nacheat .ok{color:#86efac}' +
-    // Eigene Schrift erzwingen: die Spiel-Schrift kennt keine Umlaute, dadurch kamen ä ö ü ß
-    // und Zeichen wie „ “ · − in einer Ersatzschrift (sah aus wie "a mit Welle").
-    '#nacheat,#nacheat *{font-family:"Segoe UI",system-ui,-apple-system,"Trebuchet MS",sans-serif !important}' +
-    '#nacheat .diag{color:#94a3b8;font-size:12px;margin-bottom:8px;height:1.35em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}';
+    '#nacheat{position:fixed;top:4vh;right:2vw;z-index:2147483647;pointer-events:auto !important;' +
+    'background:linear-gradient(180deg,rgba(17,26,40,.98),rgba(9,13,20,.98));color:#e8eef7;' +
+    'border:1px solid #2f4a6f;border-radius:14px;box-shadow:0 18px 55px rgba(0,0,0,.7);' +
+    'display:flex;flex-direction:column;overflow:hidden;user-select:none;' +
+    'font:14px/1.42 system-ui,Segoe UI,sans-serif;min-width:340px;min-height:220px}' +
+    '#nacheat[hidden]{display:none}' +
+    '#nacheat .nahead{display:flex;align-items:center;gap:6px;padding:8px 11px;cursor:move;flex:0 0 auto;' +
+    'background:linear-gradient(180deg,#1d2d47,#132035);border-bottom:1px solid #2f4a6f}' +
+    '#nacheat .nahead .titel{flex:1;min-width:0;font-weight:600;font-size:1.06em;color:#d7e8ff;' +
+    'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.2px}' +
+    '#nacheat .nahead button{padding:2px 8px;background:#20334c}#nacheat .nahead button:hover{background:#2c4a6e}' +
+    '#nacheat .natabs{display:flex;flex-wrap:wrap;gap:4px;padding:7px 10px 0;background:#0c1420;' +
+    'border-bottom:1px solid #21324a;flex:0 0 auto}' +
+    '#nacheat .natabs button{background:#16243a;color:#b6cde9;border:1px solid #22344f;border-bottom:0;' +
+    'border-radius:8px 8px 0 0;padding:5px 11px;font-weight:600;font-size:.95em}' +
+    '#nacheat .natabs button.on{background:#2a5ea8;color:#fff;border-color:#5a9aea}' +
+    '#nacheat .natabs button:hover{background:#24405f}' +
+    '#nacheat .nabody{flex:1 1 auto;overflow:auto;padding:10px 13px 16px}' +
+    '#nacheat .napane[hidden]{display:none}' +
+    '#nacheat .sec{border-top:1px solid #1e293b;padding:8px 0 6px}#nacheat .sec:first-child{border-top:0;padding-top:2px}' +
+    '#nacheat .sec>h3{margin:0 0 7px;font-size:1em;color:#8fc0ff;font-weight:600}' +
+    '#nacheat .nagrip{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;' +
+    'background:linear-gradient(135deg,transparent 45%,#3f668f 45%,#3f668f 55%,transparent 55%,transparent 70%,#3f668f 70%,#3f668f 80%,transparent 80%)}' +
+    '#nacheat .sub{color:#93a6bd;font-size:.86em;margin:4px 0 6px}' +
+    '#nacheat .row{display:flex;align-items:center;gap:6px;margin:5px 0;flex-wrap:wrap}' +
+    '#nacheat .row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '#nacheat button{background:#21456f;color:#fff;border:1px solid #2f5c8f;border-radius:7px;padding:5px 10px;' +
+    'cursor:pointer;font:inherit;font-size:.95em}' +
+    '#nacheat button:hover{background:#2d5c93}#nacheat button.red{background:#7a2424;border-color:#9d3030}' +
+    '#nacheat button.red:hover{background:#a52f2f}' +
+    '#nacheat input[type=number]{width:96px;background:#0d1622;color:#fff;border:1px solid #334155;border-radius:7px;padding:4px 7px;font:inherit}' +
+    '#nacheat input[type=range]{flex:1.3;min-width:80px}' +
+    '#nacheat .pct{min-width:62px;text-align:right;font-variant-numeric:tabular-nums}' +
+    '#nacheat .lv{width:64px;text-align:center;font-variant-numeric:tabular-nums}' +
+    '#nacheat label.tg{display:flex;gap:7px;align-items:center;margin:6px 0;cursor:pointer;line-height:1.3}' +
+    '#nacheat input[type=text]{width:130px;background:#0d1622;color:#fff;border:1px solid #334155;border-radius:7px;padding:4px 7px;font:inherit}' +
+    '#nacheat .warn{background:#5d1f1f;padding:8px 10px;border-radius:9px;margin:7px 0;font-size:.9em}' +
+    '#nacheat .ok{color:#86efac}' +
+    '#nacheat .diag{color:#8ea3bb;font-size:.8em;padding:4px 12px;background:#0b121c;flex:0 0 auto;' +
+    'border-bottom:1px solid #1a2739;height:1.5em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}' +
+    '#nacheat,#nacheat *{font-family:"Segoe UI Variable Text","Segoe UI",Tahoma,"Noto Sans",system-ui,sans-serif !important;' +
+    'font-feature-settings:"liga" 1,"calt" 1;text-rendering:optimizeLegibility}' +
+    '#nacheat button,#nacheat .pct,#nacheat .lv{font-variant-numeric:tabular-nums}';
   var panel = null;
   var NA_MELD = '', NA_MELD_GUT = true; // letzte Meldung ueberlebt das Neuzeichnen
 
@@ -224,12 +252,78 @@
     (kids || []).forEach(function (c) { if (c) e.appendChild(c); });
     return e;
   }
-  var openSections = { geld: true };
+  // ---- Reiter (Tabs) -------------------------------------------------------
+  // Jede Sektion gehoert zu genau einem Reiter. Reihenfolge hier = Reihenfolge im Menue.
+  var TABS = [
+    ['start', 'Start', ['alles', 'geld', 'leben']],
+    ['abbau', 'Abbau', ['erz', 'werkzeug', 'laderaum', 'hacker']],
+    ['handel', 'Handel', ['preise']],
+    ['ups', 'Upgrades', ['skills', 'toolUps', 'gunUps', 'chargeUps', 'waffen', 'drohnen']],
+    ['koop', 'Koop', ['koop', 'stimmen']],
+    ['rank', 'Rangliste', ['tag']],
+    ['mehr', 'Mehr', ['putzen', 'frei', 'erfolge']]
+  ];
+  var SEC_ZU = {};
+  TABS.forEach(function (t) { t[2].forEach(function (id) { SEC_ZU[id] = t[0]; }); });
+  var TABBOX = null;
+
   function section(id, title, body) {
-    var d = el('details', null, [el('summary', { text: title })].concat(body));
-    if (openSections[id]) d.open = true;
-    d.addEventListener('toggle', function () { openSections[id] = d.open; });
-    return d;
+    var box = TABBOX ? TABBOX[SEC_ZU[id] || 'mehr'] : null;
+    var d = el('div', { class: 'sec', 'data-sec': id }, [el('h3', { text: title })].concat(body));
+    if (box) box.appendChild(d);
+    // Kommentar-Knoten zurueckgeben: die Aufrufe haengen das Ergebnis an das Panel,
+    // ein Kommentar stoert dort nicht.
+    return document.createComment('sec:' + id);
+  }
+
+  function tabWahl(id) {
+    if (!TABS.some(function (t) { return t[0] === id; })) id = 'start';
+    S.tab = id; save();
+    if (!panel) return;
+    var i, bs = panel.querySelectorAll('.natabs button');
+    for (i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-tab') === id);
+    var pn = panel.querySelectorAll('.napane');
+    for (i = 0; i < pn.length; i++) pn[i].hidden = pn[i].getAttribute('data-tab') !== id;
+  }
+
+  // ---- Groesse und Lage des Fensters ---------------------------------------
+  function ui() {
+    if (!S.ui || typeof S.ui !== 'object') S.ui = { sk: 1, x: null, y: null, w: null, h: null };
+    if (typeof S.ui.sk !== 'number' || !isFinite(S.ui.sk) || S.ui.sk <= 0) S.ui.sk = 1;
+    return S.ui;
+  }
+  function uiAnwenden() {
+    if (!panel) return;
+    var u = ui();
+    var sk = Math.max(0.75, Math.min(2, Number(u.sk) || 1));
+    panel.style.fontSize = (14 * sk).toFixed(1) + 'px';
+    panel.style.width = Math.round(u.w ? u.w : 600 * sk) + 'px';
+    panel.style.height = Math.round(u.h ? u.h : 540 * sk) + 'px';
+    if (u.x !== null && u.x !== undefined && u.y !== null && u.y !== undefined) {
+      panel.style.left = Math.round(u.x) + 'px';
+      panel.style.top = Math.round(u.y) + 'px';
+      panel.style.right = 'auto';
+    }
+    // nie ganz aus dem Fenster rutschen
+    try {
+      var r = panel.getBoundingClientRect();
+      if (r.left < 0) { u.x = 0; panel.style.left = '0px'; panel.style.right = 'auto'; }
+      if (r.top < 0) { u.y = 0; panel.style.top = '0px'; panel.style.right = 'auto'; }
+      if (r.right > window.innerWidth) {
+        var nx = Math.max(0, window.innerWidth - r.width);
+        u.x = nx; panel.style.left = nx + 'px'; panel.style.right = 'auto';
+      }
+      if (r.bottom > window.innerHeight) {
+        var ny = Math.max(0, window.innerHeight - r.height);
+        u.y = ny; panel.style.top = ny + 'px'; panel.style.right = 'auto';
+      }
+    } catch (e) {}
+  }
+  function uiSkala(d) {
+    var u = ui();
+    u.sk = Math.max(0.75, Math.min(2, Math.round(((Number(u.sk) || 1) + d) * 100) / 100));
+    u.w = null; u.h = null;   // Groesse wieder am Massstab ausrichten
+    save(); uiAnwenden();
   }
 
   function levelRow(d, getObj, statsToo) {
@@ -259,14 +353,152 @@
     } catch (e) { return ' · Steam: Fehler'; }
   }
 
+  // ---- Erz in einem Treffer wegraeumen -------------------------------------
+  // Das Spiel haelt den Asteroiden als Voxel-Feld: world.density (0 = Luft, >=128 = fest)
+  // und world.mat (Material-Kennung je Voxel). Wird ein Erz getroffen, loeschen wir alle
+  // Voxel DIESES Materials, rufen world.measure() (rechnet Rest-Volumen und laesst die
+  // Chunks neu bauen) und buchen das Erz in den Laderaum - wie beim normalen Abbau sind
+  // 0,3 Einheiten je Erz-Brocken (Spiel-Konstante Ks = 0.3).
+  function erzWelt() {
+    var g = game();
+    if (!g) return null;
+    return get(function () { return g.ctx.world; }) || null;
+  }
+  function istErzMat(id) {
+    var m = get(function () { return api().mats(); }) || [];
+    for (var i = 0; i < m.length; i++) { if (m[i] && m[i].mat === id) return true; }
+    return false;
+  }
+  function erzMatName(id) {
+    return get(function () { return api().matName(id); }) || ('Erz ' + id);
+  }
+  function erzRaeumen(matId) {
+    var g = game(), w = erzWelt();
+    if (!g || !w || !w.density || !w.mat) return { fehler: 'Asteroid ist noch nicht geladen – erst auf dem Asteroiden.' };
+    var den = w.density, mat = w.mat, n = w.n, i, treffer = 0, m3 = 0, v;
+    for (i = 0; i < den.length; i++) {
+      v = den[i];
+      if (v >= 128 && mat[i] === matId) { m3 += (v - 127) / 128; den[i] = 0; treffer++; }
+    }
+    if (!treffer) return { treffer: 0, einheiten: 0, m3: 0 };
+    try { w.measure(); } catch (e) {}
+    try { if (w.scanDirty && w.scanDirty.fill) w.scanDirty.fill(1); } catch (e) {}
+    try {
+      var ch = g.ctx && g.ctx.chunks;
+      if (ch && typeof ch.markBox === 'function' && typeof n === 'number' && n > 0) ch.markBox(0, 0, 0, n - 1, n - 1, n - 1);
+    } catch (e) {}
+    var einheiten = Math.max(1, Math.round(treffer * 0.3));
+    var rein = 0, run = g.run;
+    if (run && typeof run.fromGuns === 'function') {
+      try {
+        var roh = run.fromGuns(matId, einheiten);
+        // Meldet das Spiel nichts zurueck (undefined/null), ist das Erz trotzdem im
+        // Laderaum - sonst waere es doppelt gutgeschrieben.
+        rein = (roh === undefined || roh === null) ? einheiten : Math.max(0, Math.round(Number(roh) || 0));
+      } catch (e) { rein = 0; }
+    }
+    // Was nicht in den Laderaum passt (Schiffsladeraum nicht freigeschaltet), geht auf die
+    // Erz-Bank - sonst waere das Erz einfach weg.
+    if (rein < einheiten) {
+      try {
+        var s = g.state;
+        if (s) { if (!s.bank) s.bank = {}; s.bank[matId] = (s.bank[matId] || 0) + (einheiten - rein); }
+      } catch (e) {}
+    }
+    used = true;
+    try { g.changed && g.changed(); } catch (e) {}
+    return { treffer: treffer, einheiten: einheiten, m3: Math.round(m3) };
+  }
+  function erzVorrat() {
+    var w = erzWelt(), mats = get(function () { return api().mats(); }) || [];
+    if (!w || !w.density || !w.mat) return null;
+    var den = w.density, mat = w.mat, z = {}, i, m, out = [];
+    for (i = 0; i < den.length; i++) {
+      if (den[i] >= 128) { m = mat[i]; z[m] = (z[m] || 0) + (den[i] - 127) / 128; }
+    }
+    mats.forEach(function (d) {
+      var menge = Math.round(z[d.mat] || 0);
+      if (menge > 0) out.push(erzMatName(d.mat) + ': ' + fmt(menge) + ' m³');
+    });
+    return out;
+  }
+  var erzLetzte = {}, erzGehakt = null;   // gemerktes world-Objekt (jeder Asteroid hat sein eigenes)
+  function erzPerTreffer(matId) {
+    if (!S.erzAuto || !istErzMat(matId)) return;
+    var jetzt = Date.now();
+    if (erzLetzte[matId] && jetzt - erzLetzte[matId] < 400) return;
+    erzLetzte[matId] = jetzt;
+    var name = erzMatName(matId);
+    setTimeout(function () {
+      var r = erzRaeumen(matId);
+      if (!r || r.fehler) { toast(name + ': ' + ((r && r.fehler) || 'ging nicht'), false); return; }
+      if (!r.treffer) return;
+      toast(name + ': ganzer Vorrat weg – ' + r.treffer + ' Brocken, ' + fmt(r.einheiten) + ' Einheiten im Laderaum.', true);
+      try { render(); } catch (e) {}
+    }, 60);
+  }
+  // Haengt sich an world.carve: nach einem echten Treffer wissen wir, welches Material
+  // getroffen wurde, und koennen das ganze Erz dieses Materials wegraeumen.
+  function erzaHook() {
+    var w = erzWelt();
+    if (!w || typeof w.carve !== 'function') return;
+    if (erzGehakt === w || w.__naCarve) return;   // dieselbe Welt schon gehakt
+    var orig = w.carve;
+    w.carve = function () {
+      var res = orig.apply(this, arguments);
+      try {
+        if (S.erzAuto && res && res.destroyed > 0) {
+          // Am sichersten ist das Material direkt an der Trefferstelle: das Spiel setzt
+          // density dort auf 0, die Material-Kennung bleibt aber stehen.
+          var matId = null;
+          var x = Math.floor(arguments[0]), y = Math.floor(arguments[1]), z = Math.floor(arguments[2]), n = w.n;
+          var idx = x + n * (y + n * z);
+          if (x >= 0 && y >= 0 && z >= 0 && x < n && y < n && z < n && idx >= 0 && idx < w.mat.length) {
+            var amOrt = w.mat[idx];
+            if (typeof amOrt === 'number' && istErzMat(amOrt)) matId = amOrt;
+          }
+          if (matId === null && typeof arguments[7] === 'number' && istErzMat(arguments[7])) matId = arguments[7];
+          if (matId !== null) erzPerTreffer(matId);
+        }
+      } catch (e) {}
+      return res;
+    };
+    w.__naCarve = true;
+    erzGehakt = w;
+  }
+
   function render() {
     if (!panel || panel.hidden) return;
     var g = game(), A = api(), st = g && g.state;
+    // Scrollposition merken, damit das Menue beim Neuzeichnen nicht nach oben springt.
+    var altBody = panel.querySelector('.nabody'), altScroll = altBody ? altBody.scrollTop : 0;
     panel.textContent = '';
-    panel.appendChild(el('h2', { text: 'No Asteroids – Cheat-Menü' }));
-    panel.appendChild(el('div', { class: 'sub', text: 'Entf = auf/zu · geht auch im Koop (nur lokal) · Einstellungen bleiben gespeichert' }));
+    // CSS liegt IM Panel: dadurch steht es im Dokument hinter allen Spiel-Styles und gewinnt.
+    var stil = document.createElement('style');
+    stil.textContent = css;
+    panel.appendChild(stil);
 
-    // Diagnose: kurz und einzeilig, damit nichts verrutscht (kein Nachladen, keine lange Liste).
+    var kopf = el('div', { class: 'nahead' }, [
+      el('span', { class: 'titel', text: 'No Asteroids – Cheat-Menü' }),
+      el('button', { text: 'A−', title: 'kleiner', onclick: function () { uiSkala(-0.1); } }),
+      el('button', { text: 'A+', title: 'größer', onclick: function () { uiSkala(0.1); } }),
+      el('button', { text: '×', title: 'schließen (Entf)', onclick: function () { panel.hidden = true; } })
+    ]);
+    panel.appendChild(kopf);
+
+    var leiste = el('div', { class: 'natabs' });
+    var rumpf = el('div', { class: 'nabody' });
+    TABBOX = {};
+    TABS.forEach(function (t) {
+      var box = el('div', { class: 'napane', 'data-tab': t[0] });
+      box.hidden = true;
+      TABBOX[t[0]] = box;
+      rumpf.appendChild(box);
+      leiste.appendChild(el('button', { 'data-tab': t[0], text: t[1], onclick: function () { tabWahl(t[0]); } }));
+    });
+    panel.appendChild(leiste);
+
+    // Diagnose: einzeilig, feste Hoehe, direkt unter den Reitern.
     var diag = el('div', { class: 'diag', text: '' });
     panel.appendChild(diag);
     try {
@@ -276,13 +508,19 @@
         ' · Maus-Fang: ' + (document.pointerLockElement ? 'an' : 'aus') + steamLage();
     } catch (e) { diag.textContent = ''; }
 
-    if (!g || !st) { panel.appendChild(el('div', { class: 'warn', text: 'Noch kein Spielstand geladen – starte erst ein Spiel.' })); return; }
+    panel.appendChild(rumpf);
+    panel.appendChild(el('div', { class: 'nagrip', title: 'ziehen = Größe ändern' }));
+    uiAnwenden();
+    tabWahl(S.tab || 'start');
+    if (altScroll) { try { rumpf.scrollTop = altScroll; } catch (e) {} }
+
+    if (!g || !st) { rumpf.appendChild(el('div', { class: 'warn', text: 'Noch kein Spielstand geladen – starte erst ein Spiel.' })); return; }
     // 1.5.1: Sperre entfernt - im Koop wirken die Cheats nur beim eigenen Spieler.
     if (online(g)) {
       var txt = istGast()
         ? 'Koop aktiv (du bist Gast) - die Cheats wirken nur bei dir. Käufe und Verkäufe laufen mit dem Häkchen unten auf deinem eigenen Spielstand, die gemeinsame Kasse der anderen bleibt unberührt.'
         : 'Koop aktiv (du bist Host) - die Cheats wirken bei allen, weil dein Spielstand der gemeinsame ist.';
-      panel.appendChild(el('div', { class: 'warn', text: txt }));
+      rumpf.appendChild(el('div', { class: 'warn', text: txt }));
     }
 
     // Geld
@@ -344,6 +582,40 @@
       el('div', { class: 'sub', text: r0
         ? 'Gilt sofort: Lander ' + fmt(r0.cargoCap) + ' m³ · Schiff ' + fmt(r0.holdCap) + ' m³. Steht auch im HUD als „x / Groesse“ – voll wird es praktisch nie.'
         : 'Gilt ab dem nächsten Run (also sobald du auf dem Asteroiden bist). Der Schiffsladeraum bleibt aus, wenn du ihn im Spiel noch nicht freigeschaltet hast.' })
+    ]));
+
+    // ---- Erz in einem Treffer ----
+    var erzMeld = el('div', { class: 'sub', text: '' });
+    var erzAuto = el('input', { type: 'checkbox' }); erzAuto.checked = !!S.erzAuto;
+    erzAuto.addEventListener('change', function () {
+      S.erzAuto = erzAuto.checked; save(); erzaHook();
+      erzMeld.style.color = '#86efac';
+      erzMeld.textContent = S.erzAuto ? 'An: ein Treffer auf ein Erz räumt den ganzen Vorrat dieses Erzes ab.' : 'Aus.';
+      render();
+    });
+    panel.appendChild(section('erz', 'Erz in einem Treffer (ganzer Vorrat auf einmal)', [
+      el('label', { class: 'tg' }, [erzAuto, el('span', { text: 'Treffer genügt: sobald du ein Erz triffst (Eisen, Nickel, Gold, Kristall, Titan …), ist der komplette Vorrat genau dieses Erzes sofort abgebaut und landet im Laderaum – kein einzelnnes Wegbohren mehr' })]),
+      el('div', { class: 'row' }, [
+        el('button', { text: 'Jetzt alles Erz abbauen', onclick: function () {
+          var mats = get(function () { return api().mats(); }) || [], zeilen = [], einh = 0;
+          mats.forEach(function (d) {
+            var r = erzRaeumen(d.mat);
+            if (r && r.treffer) { zeilen.push(erzMatName(d.mat) + ' ' + fmt(r.einheiten)); einh += r.einheiten; }
+          });
+          erzMeld.style.color = einh ? '#86efac' : '#fca5a5';
+          erzMeld.textContent = einh ? 'Abgebaut und eingeladen: ' + zeilen.join(' · ') : 'Kein Erz im Asteroiden gefunden (oder noch nicht gelandet).';
+          toast(einh ? 'Alles Erz ist im Laderaum (' + fmt(einh) + ' Einheiten).' : 'Kein Erz gefunden.', !!einh);
+          render();
+        } }),
+        el('button', { text: 'Vorrat zeigen', onclick: function () {
+          var l = erzVorrat();
+          erzMeld.style.color = '#e2e8f0';
+          erzMeld.textContent = l && l.length ? 'Noch im Asteroiden: ' + l.join(' · ') : 'Kein Erz mehr im Asteroiden (oder noch nicht gelandet).';
+        } }),
+        el('button', { class: 'red', text: 'Auto aus', onclick: function () { S.erzAuto = false; save(); render(); } })
+      ]),
+      erzMeld,
+      el('div', { class: 'sub', text: 'Gezählt wird wie im Spiel: je Erz-Brocken 0,3 Einheiten. Der Asteroid leert sich dabei wirklich (Rest-Volumen sinkt mit), die Grafik wird sofort neu aufgebaut.' })
     ]));
 
     // Werkzeug: Reichweite, Radius, Wucht
@@ -990,6 +1262,7 @@
     var g = game();
     try { globalThis.__naStumm = !!S.stumm; } catch (e) {}
     if (!g || !g.state) { if (basis) sprayTurbo(false); return; }
+    if (S.erzAuto) erzaHook();
     if (S.sprayTurbo || basis) sprayTurbo(!!S.sprayTurbo);
     if (istGast()) lokalPatch();
     if (S.walletAll) kasseAlle();
@@ -1028,16 +1301,79 @@
     })(panel);
     return treffer;
   }
+  // Fenster ziehen (Titelleiste) und Groesse ziehen (Ecke unten rechts)
+  function naZiehen(e) {
+    var u = ui(), r = panel.getBoundingClientRect();
+    var ox = e.clientX - r.left, oy = e.clientY - r.top;
+    function mv(ev) {
+      u.x = Math.max(0, Math.min(window.innerWidth - 120, ev.clientX - ox));
+      u.y = Math.max(0, Math.min(window.innerHeight - 50, ev.clientY - oy));
+      if (panel) { panel.style.left = Math.round(u.x) + 'px'; panel.style.top = Math.round(u.y) + 'px'; panel.style.right = 'auto'; }
+    }
+    function up() {
+      window.removeEventListener('pointermove', mv, true);
+      window.removeEventListener('pointerup', up, true);
+      save();
+    }
+    window.addEventListener('pointermove', mv, true);
+    window.addEventListener('pointerup', up, true);
+  }
+  function naGroesse(e) {
+    var u = ui(), r = panel.getBoundingClientRect();
+    var sx = e.clientX, sy = e.clientY, bw = r.width, bh = r.height;
+    function mv(ev) {
+      u.w = Math.max(340, Math.min(window.innerWidth - 20, bw + ev.clientX - sx));
+      u.h = Math.max(220, Math.min(window.innerHeight - 20, bh + ev.clientY - sy));
+      uiAnwenden();
+    }
+    function up() {
+      window.removeEventListener('pointermove', mv, true);
+      window.removeEventListener('pointerup', up, true);
+      save();
+    }
+    window.addEventListener('pointermove', mv, true);
+    window.addEventListener('pointerup', up, true);
+  }
+
+  // Liegt der Punkt in dem Element? (Noetig, weil im Spiel die 3D-Ebene oben liegt und
+  // e.target dann nicht das Panel ist - Treffer werden ueber die Koordinaten geprueft.)
+  function naImBereich(n, x, y) {
+    if (!n) return false;
+    var q = n.getBoundingClientRect();
+    return x >= q.left && x <= q.right && y >= q.top && y <= q.bottom;
+  }
+
   function naKlick(e) {
     if (!panel || panel.hidden) return;
+    if (e.button !== undefined && e.button !== 0) return;
     var r = panel.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
+    // Kommt der Klick wirklich beim Panel an (Hub/Fenster ohne Spielschicht), soll das
+    // Element ihn selbst bekommen - sonst wuerde er doppelt ausgeloest.
+    var drin = !!(e.target && panel.contains(e.target));
+    if (!drin) { e.preventDefault(); e.stopImmediatePropagation(); }
     var z = naZiel(e.clientX, e.clientY);
-    if (!z) return;
+    if (!z) {
+      if (naImBereich(panel.querySelector('.nagrip'), e.clientX, e.clientY)) { naGroesse(e); return; }
+      if (naImBereich(panel.querySelector('.nahead'), e.clientX, e.clientY)) { naZiehen(e); return; }
+      return;
+    }
+    if (drin) return;
     if (z.tagName === 'LABEL') { var inn = z.querySelector('input'); if (inn) z = inn; }
     try {
+      if (z.tagName === 'INPUT' && z.type === 'range') {
+        // Regler lassen sich mit einem Klick an die Stelle setzen (Ziehen geht im Spiel nicht).
+        var q = z.getBoundingClientRect();
+        var anteil = Math.max(0, Math.min(1, (e.clientX - q.left) / (q.width || 1)));
+        var min = Number(z.min || 0), max = Number(z.max || 100);
+        var neu = min + (max - min) * anteil;
+        var schritt = Number(z.step) || 0;
+        if (schritt > 0) neu = Math.round(neu / schritt) * schritt;
+        z.value = String(neu);
+        z.dispatchEvent(new Event('input', { bubbles: true }));
+        z.dispatchEvent(new Event('change', { bubbles: true }));
+        return;
+      }
       if (z.tagName === 'INPUT' && z.type !== 'checkbox') { z.focus(); return; }
       z.click();
     } catch (e2) {}
@@ -1068,6 +1404,8 @@
     if (!panel.hidden) {
       try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
       render();
+      uiAnwenden();
+      if (S.erzAuto) erzaHook();
     }
   }
   // ---- Tastenkuerzel (gehen auch, wenn im Hintergrund eine Spielschicht ueber dem Panel liegt) ----
@@ -1094,7 +1432,8 @@
   window.addEventListener('keydown', function (e) {
     if (e.code !== 'Delete' && e.key !== 'Delete') return;
     var t = e.target;
-    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') && !(panel && panel.contains(t))) return;
+    // In einem Eingabefeld (auch im eigenen Menue) bleibt Entf beim Feld.
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (!e.repeat) toggle();
   }, true);
