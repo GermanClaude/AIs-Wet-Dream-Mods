@@ -1,5 +1,50 @@
 # No Asteroids – Cheat-Mod (Stand)
 
+## 1.5.37 – Neues Menü (handfreundlich)
+- Wunsch: das ganze Menü schöner, handfreundlicher, besseres Interface.
+- Optik/Struktur (`nacheat.js`, CSS-Block in `var css`):
+  - Karten: jede Sektion ist eine Karte mit Titelzeile; Klick auf die Titelzeile klappt sie
+    ein/aus, Zustand in `S.zu` (bleibt nach Neustart). In-Game-Klicks laufen über `naKlick` →
+    `naZiel()`, deshalb wurde `H3` in die Trefferliste aufgenommen (sonst käme der Klick nicht an).
+  - Reiter: eine Leiste mit großen Tasten (36 px), bei Platzmangel waagerecht scrollbar.
+  - Schalter: `input[type=checkbox]` als Wippe (46x26, Kugel per radial-gradient, Farbe #1f6feb).
+  - Knöpfe: min. 38 px hoch, Klassen `pri` (blau, wichtig) und `red` (aus/gefährlich).
+  - Titelzeile: Logo "NA", Titel, Versionsplakette (`NA_VER`), A−/A+/×; Fenster-Standard 660x600.
+  - Statuszeile: Rolle (Host/Gast/Solo), "F4 alles", "Entf schließt", Steam-Lage, ohne Debug-Kram.
+  - Neue Sektion `status` (Reiter Start): Plaketten "Was gerade an ist" + Knopf
+    "Alles ausschalten" → `allesAus()` (Geld, Luft, Laderaum, Reichweite, Seil, Erz, Mikro,
+    Preise, Drohnen, Waffen; Seil über `seilNormal()` = `g.stats = g.shiftStats()`).
+- Repariert: `seilNormal()` fehlte komplett – das Abschalten des Seil-Schalters lief in einen
+  ReferenceError (Seil blieb bis zum nächsten Run scharf).
+- Vorschau zum Ansehen: `workspace/na_vorschau_machen.py` baut `na_menue_vorschau.html`
+  (holt das CSS direkt aus nacheat.js).
+
+## 1.5.36 – Alle Ranglisten setzen (Platz 1)
+- Neuer Abschnitt `rangAlle`: eigene Werte für Abschlusstag, Crew 2-4, Crew 5-8,
+  Spielzeit, Beste Schicht, Snake und Rocks direkt per `naSteam.boards.post()` schreiben,
+  Grenzen wie im Spiel (`BOARD_GRENZEN`), danach `flush()`, Gegenprobe über `top()`.
+- Knopf "ALLES AUF PLATZ 1" (`rangSetzen('alles')`): Tage 1, Zeit 1800 s, Schicht 5 Mio.
+
+## 1.5.35 – Löcher im Koop für alle sichtbar
+- Beobachtung: eigene Löcher sieht die Crew nicht. Ursache ist die Host-Prüfung, nicht die Grafik.
+- Spielcode: Gast-Schlag geht als `dF`-Paket an den Host →
+  `commands.run` → `spend('strike', id, 90, 60)` (Budget 90, 60/s) → `fair()`:
+  `[x,y,z,radius,power,gatePower,gate]` alle endlich, `gate` ∈ (0,1], **radius ≤ CEe = 14**,
+  **power ≤ wEe = 60**, und `hypot(x,y,z − track.latest) ≤ kEe = 170 m`. Alles andere →
+  `stats.refused++`, still verworfen. Host-Schläge laufen über `world.carve` und werden
+  gebroadcastet (deshalb sieht man als Host alles).
+- Fix 1: `__naTool` begrenzt als Gast (Schalter `S.koopSicher`, Standard an) `radius` auf 14
+  und `power` auf 60 → der Host nimmt jeden Schlag an, alle sehen das Loch.
+- Fix 2: `erzRaeumen()` ruft nach dem lokalen Wegräumen `erzTeilen(matId)` auf: Erz-Voxel
+  werden in Zellen (Radius 14 als Gast / 60 als Host) gebündelt und über `game.dig(x,y,z,
+  radius, power=2)` als **echte Schläge** nachgeschickt (Gast nur bis 165 m, gedrosselt
+  25 ms pro Schlag wegen des 60/s-Budgets). Rückgabe enthält `geteilt`.
+- Menü: Reiter Koop → „Schläge für alle sichtbar“ (Schalter + „Lage zeigen“: Rolle,
+  erlaubte Grenzen, `coop.link.client.replica.stats` confirmed/corrected/uncarved).
+  Reiter Abbau → Erz: Schalter „Koop: Loch auch bei den anderen sichtbar“ (`S.koopTeilen`).
+- Build: 130.137 Bytes, sha256 `26dcfdd4…f1169`; `na_jscheck.py` OK; asar 671.005.716 Bytes,
+  Gegenprobe „Version 1.5.35, Marker 1, Haken 1x, naBlast 2x“, 0 Zeichen >127.
+
 ## 1.5.34 – Geld in die gemeinsame Kasse
 - Wunsch: „den Leuten Geld geben / Geld ins gemeinsame Konto überweisen“.
 - Spielmechanik: Im Koop gibt es **eine** Crew-Kasse; `credits` gehört nicht zu den
@@ -318,3 +363,10 @@ dahinter bjustincobb Tag 6.
 - Patch 113531 Bytes, sha256 d83eb951..., app.asar 649380499 Bytes,
   Katalog-Commit cb53975 (raw-URL mit Bytes + SHA geprueft), Manager-Zustand 1.5.32.
 - Sichtbar wird es erst nach einem Neustart des Spiels (die asar wird beim Start gelesen).
+
+## 1.5.36 (in Arbeit, Stand gesichert 30.11.2026)
+- Neue Sektion im Reiter "Rangliste": **Alle Ranglisten setzen (Platz 1)** - Abschlusstag (days + crew4 + crew8), Spielzeit, Beste Schicht, Minispiele Snake/Rocks, je eigenes Feld, Knopf "ALLES AUF PLATZ 1" und Gegenprobe der Weltlisten (top).
+- Grenzen wie im Spiel (src/boards.ts): days/crew4/crew8 1-90 aufsteigend (Tag 1 = Platz 1); time 1800-3.600.000 s AUFSTEIGEND (Platz 1 = kleinste Zeit 1800 s); shift 1-5.000.000 m3 absteigend (mehr = besser, 20 Mio wird still abgelehnt); snake/rocks 1-10.000.000 absteigend. scoreFits prueft Integer + min/max, KEEP_BEST behaelt den besseren Wert.
+- Bau: NoAsteroids-Cheat.asarpatch.json 139.436 Bytes; in app.asar eingespielt (678.228.832 Bytes; Version 1.5.36, Marker 1, Haken 1x, naBlast 2x, 0 Zeichen >127).
+- Offen: na_rangtest.js laufen lassen; katalog.json auf 1.5.36 (URL mit KURZEM Commit-SHA, na_url_1530.py); git commit+push; zustand.json; Live-Test durch Master.
+- Danach: im Koop-Modus nur wirklich funktionierende Funktionen zeigen (Offline alles), anschliessend neue Mod im Mod Manager.

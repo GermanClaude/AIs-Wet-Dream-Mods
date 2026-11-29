@@ -1,4 +1,19 @@
 /* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
+   1.5.37: Neues Menue - handfreundlich. Groessere Knoepfe und Schalter (min. 38 px hoch,
+   Schalter als Wippe), Reiter als Leiste mit grossen Tasten, jede Sektion eine eigene
+   Karte mit Titelzeile zum Ein-/Ausklappen (Zustand wird gemerkt), Statuskarte "Was
+   gerade an ist" als Plaketten, neuer Knopf "Alles ausschalten", uebersichtliche
+   Diagnosezeile. Reiter mit der Maus durch die Leiste scrollbar.
+   1.5.36: Neue Sektion "Alle Ranglisten setzen (Platz 1)" - Abschlusstag, Crew 2-4,
+   Crew 5-8, Spielzeit, Beste Schicht und die Minispiele lassen sich mit eigenen Werten
+   direkt in die Steam-Liste schreiben (Grenzen wie im Spiel: Tage 1-90, Spielzeit
+   1800-3.600.000 s aufsteigend, Schicht bis 5.000.000 m3 absteigend), dazu ein Knopf
+   "ALLES AUF PLATZ 1" und eine Gegenprobe der Weltlisten.
+   1.5.35: Loecher im Koop sichtbar. Der Host prueft jeden Schlag eines Gastes (Radius
+   hoechstens 14, Durchschlag hoechstens 60, Trefferpunkt hoechstens 170 m) und verwirft
+   alles Groessere still - deshalb sah die Crew nichts. Neu: "Koop-sicher" begrenzt die
+   Schlaggroesse automatisch, und der Erz-Abbau schickt echte Schlaege auf die Erzstellen
+   (game.dig), damit alle das Loch sehen.
    1.5.34: Geld in die gemeinsame Kasse. Im Koop gibt es nur EINE Kasse (die des Hosts):
    als Host fuellt "Kasse +100 Mio" sie sofort fuer die ganze Crew, als Gast geht nur der
    Crew-Befehl des Spiels (1000 alle 5 s, mehr laesst der Host nicht zu).
@@ -51,6 +66,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
+  var NA_VER = '1.5.37';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -144,6 +160,13 @@
     if (typeof o.reach === 'number') d.reach = o.reach * rf;
     if (typeof o.radius === 'number') d.radius = o.radius * af;
     if (typeof o.power === 'number') d.power = o.power * wf;
+    // Koop-sicher: der Host prueft jeden Schlag eines Gastes (fair(): Radius hoechstens 14,
+    // Durchschlag hoechstens 60, Trefferpunkt hoechstens 170 m entfernt). Alles darueber
+    // lehnt er still ab - dann sieht die Crew kein Loch. Darum hier begrenzen.
+    if (an && S.koopSicher !== false && istGast()) {
+      if (typeof d.radius === 'number') d.radius = Math.min(d.radius, 14);
+      if (typeof d.power === 'number') d.power = Math.min(d.power, 60);
+    }
     if (an) used = true;
     return d;
   };
@@ -209,46 +232,84 @@
   // Die Schrift wird im Panel selbst gesetzt (der <style> haengt IM Panel, dadurch steht er
   // im Dokument hinter allen Spiel-Styles und gewinnt) - die Spiel-Schrift kennt keine Umlaute.
   var css = '' +
-    '#nacheat{position:fixed;top:4vh;right:2vw;z-index:2147483647;pointer-events:auto !important;' +
-    'background:linear-gradient(180deg,rgba(17,26,40,.98),rgba(9,13,20,.98));color:#e8eef7;' +
-    'border:1px solid #2f4a6f;border-radius:14px;box-shadow:0 18px 55px rgba(0,0,0,.7);' +
+    '#nacheat{position:fixed;top:3.5vh;right:2vw;z-index:2147483647;pointer-events:auto !important;' +
+    'background:linear-gradient(180deg,#121c2b,#0a111a);color:#e9eff8;' +
+    'border:1px solid #2c4567;border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.75);' +
     'display:flex;flex-direction:column;overflow:hidden;user-select:none;' +
-    'font:14px/1.42 system-ui,Segoe UI,sans-serif;min-width:340px;min-height:220px}' +
+    'font:14px/1.5 system-ui,Segoe UI,sans-serif;min-width:360px;min-height:240px}' +
     '#nacheat[hidden]{display:none}' +
-    '#nacheat .nahead{display:flex;align-items:center;gap:6px;padding:8px 11px;cursor:move;flex:0 0 auto;' +
-    'background:linear-gradient(180deg,#1d2d47,#132035);border-bottom:1px solid #2f4a6f}' +
-    '#nacheat .nahead .titel{flex:1;min-width:0;font-weight:600;font-size:1.06em;color:#d7e8ff;' +
+    '#nacheat .nahead{display:flex;align-items:center;gap:9px;padding:11px 13px;cursor:move;flex:0 0 auto;' +
+    'background:linear-gradient(180deg,#20334d,#16253a);border-bottom:1px solid #2c4567}' +
+    '#nacheat .nahead .logo{width:28px;height:28px;border-radius:9px;flex:0 0 auto;display:flex;align-items:center;' +
+    'justify-content:center;font-weight:800;font-size:12px;letter-spacing:.5px;color:#06121f;' +
+    'background:linear-gradient(140deg,#3b82f6,#22d3ee)}' +
+    '#nacheat .nahead .titel{flex:1;min-width:0;font-weight:700;font-size:1.04em;color:#eff6ff;' +
     'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.2px}' +
-    '#nacheat .nahead button{padding:2px 8px;background:#20334c}#nacheat .nahead button:hover{background:#2c4a6e}' +
-    '#nacheat .natabs{display:flex;flex-wrap:wrap;gap:4px;padding:7px 10px 0;background:#0c1420;' +
-    'border-bottom:1px solid #21324a;flex:0 0 auto}' +
-    '#nacheat .natabs button{background:#16243a;color:#b6cde9;border:1px solid #22344f;border-bottom:0;' +
-    'border-radius:8px 8px 0 0;padding:5px 11px;font-weight:600;font-size:.95em}' +
-    '#nacheat .natabs button.on{background:#2a5ea8;color:#fff;border-color:#5a9aea}' +
-    '#nacheat .natabs button:hover{background:#24405f}' +
-    '#nacheat .nabody{flex:1 1 auto;overflow:auto;padding:10px 13px 16px}' +
+    '#nacheat .nahead .ver{flex:0 0 auto;font-size:.72em;color:#8fb3d9;background:#0e1a29;border:1px solid #24374f;' +
+    'border-radius:7px;padding:2px 7px;font-variant-numeric:tabular-nums}' +
+    '#nacheat .nahead button{width:34px;min-height:34px;padding:0;display:flex;align-items:center;justify-content:center;' +
+    'border-radius:10px;font-size:.95em}' +
+    '#nacheat .natabs{display:flex;gap:6px;padding:9px 11px;background:#0b1420;border-bottom:1px solid #1e2f45;' +
+    'flex:0 0 auto;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#2b4564 transparent}' +
+    '#nacheat .natabs::-webkit-scrollbar{height:7px}#nacheat .natabs::-webkit-scrollbar-thumb{background:#2b4564;border-radius:4px}' +
+    '#nacheat .natabs button{flex:0 0 auto;min-height:36px;padding:6px 15px;border-radius:10px;font-weight:600;font-size:.93em;' +
+    'background:#16253a;color:#a9c3e0;border:1px solid #23384f}' +
+    '#nacheat .natabs button:hover{background:#20364f;color:#fff}' +
+    '#nacheat .natabs button.on{background:linear-gradient(180deg,#3a7bd5,#2a5ea8);color:#fff;border-color:#5a9aea;' +
+    'box-shadow:0 4px 14px rgba(58,123,213,.35)}' +
+    '#nacheat .nabody{flex:1 1 auto;overflow:auto;padding:12px 14px 22px;scrollbar-width:thin;scrollbar-color:#2b4564 transparent}' +
+    '#nacheat .nabody::-webkit-scrollbar{width:10px}#nacheat .nabody::-webkit-scrollbar-track{background:transparent}' +
+    '#nacheat .nabody::-webkit-scrollbar-thumb{background:#2b4564;border-radius:5px;border:2px solid #0b1119}' +
     '#nacheat .napane[hidden]{display:none}' +
-    '#nacheat .sec{border-top:1px solid #1e293b;padding:8px 0 6px}#nacheat .sec:first-child{border-top:0;padding-top:2px}' +
-    '#nacheat .sec>h3{margin:0 0 7px;font-size:1em;color:#8fc0ff;font-weight:600}' +
-    '#nacheat .nagrip{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;' +
+    '#nacheat .sec{background:linear-gradient(180deg,rgba(23,35,52,.95),rgba(14,23,35,.95));border:1px solid #22344b;' +
+    'border-radius:13px;margin:0 0 12px;overflow:hidden}' +
+    '#nacheat .sec>h3{margin:0;display:flex;align-items:center;gap:9px;padding:12px 14px;font-size:.97em;font-weight:650;' +
+    'color:#d3e7ff;cursor:pointer;background:rgba(38,58,84,.35);border-bottom:1px solid #1d2d41}' +
+    '#nacheat .sec>h3:hover{background:rgba(57,84,116,.45)}' +
+    '#nacheat .sec>h3.zu{border-bottom:0}' +
+    '#nacheat .sec>h3 .kar{flex:0 0 auto;width:.9em;color:#6ea8e8;font-size:.95em;transition:transform .12s}' +
+    '#nacheat .sec>h3 .kar.zu{transform:rotate(-90deg)}' +
+    '#nacheat .sec .scb{padding:10px 14px 14px}' +
+    '#nacheat .sec .scb[hidden]{display:none}' +
+    '#nacheat .nagrip{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;' +
     'background:linear-gradient(135deg,transparent 45%,#3f668f 45%,#3f668f 55%,transparent 55%,transparent 70%,#3f668f 70%,#3f668f 80%,transparent 80%)}' +
-    '#nacheat .sub{color:#93a6bd;font-size:.86em;margin:4px 0 6px}' +
-    '#nacheat .row{display:flex;align-items:center;gap:6px;margin:5px 0;flex-wrap:wrap}' +
-    '#nacheat .row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-    '#nacheat button{background:#21456f;color:#fff;border:1px solid #2f5c8f;border-radius:7px;padding:5px 10px;' +
-    'cursor:pointer;font:inherit;font-size:.95em}' +
-    '#nacheat button:hover{background:#2d5c93}#nacheat button.red{background:#7a2424;border-color:#9d3030}' +
-    '#nacheat button.red:hover{background:#a52f2f}' +
-    '#nacheat input[type=number]{width:96px;background:#0d1622;color:#fff;border:1px solid #334155;border-radius:7px;padding:4px 7px;font:inherit}' +
-    '#nacheat input[type=range]{flex:1.3;min-width:80px}' +
-    '#nacheat .pct{min-width:62px;text-align:right;font-variant-numeric:tabular-nums}' +
-    '#nacheat .lv{width:64px;text-align:center;font-variant-numeric:tabular-nums}' +
-    '#nacheat label.tg{display:flex;gap:7px;align-items:center;margin:6px 0;cursor:pointer;line-height:1.3}' +
-    '#nacheat input[type=text]{width:130px;background:#0d1622;color:#fff;border:1px solid #334155;border-radius:7px;padding:4px 7px;font:inherit}' +
-    '#nacheat .warn{background:#5d1f1f;padding:8px 10px;border-radius:9px;margin:7px 0;font-size:.9em}' +
+    '#nacheat .sub{color:#93a9c2;font-size:.86em;margin:8px 0 4px;line-height:1.5}' +
+    '#nacheat .row{display:flex;align-items:center;gap:8px;margin:9px 0;flex-wrap:wrap}' +
+    '#nacheat .row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cfddee}' +
+    '#nacheat button{background:linear-gradient(180deg,#24405f,#1b3149);color:#eaf3ff;border:1px solid #33547a;' +
+    'border-radius:10px;padding:8px 13px;min-height:38px;cursor:pointer;font:inherit;font-size:.93em;font-weight:600;' +
+    'transition:background .12s,border-color .12s,transform .06s}' +
+    '#nacheat button:hover{background:linear-gradient(180deg,#2d5480,#22405f);border-color:#4478a8}' +
+    '#nacheat button:active{transform:translateY(1px)}' +
+    '#nacheat button.pri{background:linear-gradient(180deg,#3b82f6,#2456a6);border-color:#5f9bf5;color:#fff;' +
+    'box-shadow:0 6px 18px rgba(59,130,246,.28)}' +
+    '#nacheat button.pri:hover{background:linear-gradient(180deg,#4b8ef8,#2f66bf)}' +
+    '#nacheat button.red{background:linear-gradient(180deg,#a33030,#7a2323);border-color:#c04a4a}' +
+    '#nacheat button.red:hover{background:linear-gradient(180deg,#bb3a3a,#8e2a2a)}' +
+    '#nacheat input[type=number]{width:106px;background:#0b1725;color:#eaf3ff;border:1px solid #2c4056;border-radius:9px;' +
+    'padding:7px 9px;font:inherit;min-height:38px}' +
+    '#nacheat input[type=number]:focus,#nacheat input[type=text]:focus{outline:none;border-color:#5a9aea;box-shadow:0 0 0 2px rgba(90,154,234,.2)}' +
+    '#nacheat input[type=range]{flex:1.3;min-width:90px;height:26px;accent-color:#3b82f6}' +
+    '#nacheat input[type=text]{width:140px;background:#0b1725;color:#eaf3ff;border:1px solid #2c4056;border-radius:9px;' +
+    'padding:7px 9px;font:inherit;min-height:38px}' +
+    '#nacheat .pct{min-width:70px;text-align:right;font-variant-numeric:tabular-nums;color:#8fd4ff}' +
+    '#nacheat .lv{min-width:82px;text-align:center;font-variant-numeric:tabular-nums;background:#0b1725;' +
+    'border:1px solid #24384f;border-radius:9px;padding:6px 8px;font-size:.9em;color:#a8e6ff}' +
+    '#nacheat label.tg{display:flex;gap:11px;align-items:flex-start;margin:11px 0;cursor:pointer;line-height:1.45}' +
+    '#nacheat input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:0 0 auto;width:46px;height:26px;' +
+    'border-radius:999px;border:1px solid #3a5170;background-color:#2a3b52;cursor:pointer;margin:0;' +
+    'background-image:radial-gradient(circle,#9fb3c8 0 8px,transparent 8.5px);background-repeat:no-repeat;' +
+    'background-position:4px 50%;background-size:18px 18px;transition:background-color .15s,background-position .15s}' +
+    '#nacheat input[type=checkbox]:checked{background-color:#1f6feb;border-color:#5a9aea;' +
+    'background-image:radial-gradient(circle,#fff 0 8px,transparent 8.5px);background-position:24px 50%}' +
+    '#nacheat .warn{background:rgba(120,32,32,.55);border:1px solid #8d3535;padding:10px 12px;border-radius:11px;' +
+    'margin:8px 0;font-size:.9em;line-height:1.5}' +
     '#nacheat .ok{color:#86efac}' +
-    '#nacheat .diag{color:#8ea3bb;font-size:.8em;padding:4px 12px;background:#0b121c;flex:0 0 auto;' +
-    'border-bottom:1px solid #1a2739;height:1.5em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}' +
+    '#nacheat .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}' +
+    '#nacheat .chip{font-size:.82em;padding:4px 10px;border-radius:999px;background:#172a3f;border:1px solid #2b4a69;color:#a8c8e8}' +
+    '#nacheat .chip.an{background:rgba(31,111,235,.22);border-color:#3f7fd0;color:#bcdcff}' +
+    '#nacheat .diag{color:#82a0bd;font-size:.78em;padding:6px 13px;background:#08111a;flex:0 0 auto;' +
+    'border-bottom:1px solid #16243a;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.5}' +
     '#nacheat,#nacheat *{font-family:"Segoe UI Variable Text","Segoe UI",Tahoma,"Noto Sans",system-ui,sans-serif !important;' +
     'font-feature-settings:"liga" 1,"calt" 1;text-rendering:optimizeLegibility}' +
     '#nacheat button,#nacheat .pct,#nacheat .lv{font-variant-numeric:tabular-nums}';
@@ -268,12 +329,12 @@
   // ---- Reiter (Tabs) -------------------------------------------------------
   // Jede Sektion gehoert zu genau einem Reiter. Reihenfolge hier = Reihenfolge im Menue.
   var TABS = [
-    ['start', 'Start', ['alles', 'geld', 'leben']],
+    ['start', 'Start', ['status', 'alles', 'geld', 'leben']],
     ['abbau', 'Abbau', ['erz', 'seil', 'werkzeug', 'laderaum', 'hacker']],
     ['handel', 'Handel', ['preise']],
     ['ups', 'Upgrades', ['skills', 'toolUps', 'gunUps', 'chargeUps', 'waffen', 'drohnen']],
-    ['koop', 'Koop', ['koop', 'raus', 'stimmen']],
-    ['rank', 'Rangliste', ['tag']],
+    ['koop', 'Koop', ['koop', 'raus', 'stimmen', 'koopSchlag']],
+    ['rank', 'Rangliste', ['tag', 'rangAlle']],
     ['mehr', 'Mehr', ['tasten', 'kombi', 'putzen', 'frei', 'erfolge']]
   ];
   var SEC_ZU = {};
@@ -282,7 +343,22 @@
 
   function section(id, title, body) {
     var box = TABBOX ? TABBOX[SEC_ZU[id] || 'mehr'] : null;
-    var d = el('div', { class: 'sec', 'data-sec': id }, [el('h3', { text: title })].concat(body));
+    // 1.5.37: jede Sektion ist eine Karte; die Titelzeile klappt sie ein und aus.
+    // Der Zustand steht in S.zu und bleibt so auch nach dem Neuzeichnen/Neustart.
+    var zu = !!(S.zu && S.zu[id]);
+    var inhalt = el('div', { class: 'scb' }, body);
+    if (zu) inhalt.hidden = true;
+    var kar = el('span', { class: 'kar' + (zu ? ' zu' : ''), text: '\u25BE' });
+    var kopf = el('h3', { class: zu ? 'zu' : '', title: 'ein-/ausklappen' }, [kar, el('span', { text: title })]);
+    kopf.addEventListener('click', function () {
+      if (!S.zu) S.zu = {};
+      if (S.zu[id]) delete S.zu[id]; else S.zu[id] = 1;
+      save();
+      inhalt.hidden = !!S.zu[id];
+      kar.classList.toggle('zu', !!S.zu[id]);
+      kopf.classList.toggle('zu', !!S.zu[id]);
+    });
+    var d = el('div', { class: 'sec', 'data-sec': id }, [kopf, inhalt]);
     if (box) box.appendChild(d);
     // Kommentar-Knoten zurueckgeben: die Aufrufe haengen das Ergebnis an das Panel,
     // ein Kommentar stoert dort nicht.
@@ -310,8 +386,8 @@
     var u = ui();
     var sk = Math.max(0.75, Math.min(2, Number(u.sk) || 1));
     panel.style.fontSize = (14 * sk).toFixed(1) + 'px';
-    panel.style.width = Math.round(u.w ? u.w : 600 * sk) + 'px';
-    panel.style.height = Math.round(u.h ? u.h : 540 * sk) + 'px';
+    panel.style.width = Math.round(u.w ? u.w : 660 * sk) + 'px';
+    panel.style.height = Math.round(u.h ? u.h : 600 * sk) + 'px';
     if (u.x !== null && u.x !== undefined && u.y !== null && u.y !== undefined) {
       panel.style.left = Math.round(u.x) + 'px';
       panel.style.top = Math.round(u.y) + 'px';
@@ -429,6 +505,85 @@
       else if (t.rows) txt.push('ich noch nicht in den Top-Zeilen');
       return ' | Rangliste: ' + txt.join(', ');
     }).catch(function () { return ' (Gegenprobe nicht moeglich)'; });
+  }
+
+  // ---- Beliebige Ranglisten-Werte direkt schreiben (Tage, Spielzeit, Schicht) ----
+  // Grenzen genau wie im Spiel (src/boards.ts):
+  //   days / crew4 / crew8: 1..90, aufsteigend  -> kleiner ist besser (Platz 1 = 1)
+  //   time  (Spielzeit):    1800..3600000 s, aufsteigend -> KLEINER ist besser (Platz 1 = 1800)
+  //   shift (Beste Schicht): 1..5000000 m3, absteigend -> mehr ist besser (Platz 1 = 5 Mio)
+  //   snake / rocks:        1..10000000, absteigend -> mehr ist besser
+  // Steam behaelt mit KEEP_BEST immer den besseren Wert. Ausserhalb der Grenzen lehnt
+  // das Spiel den Eintrag still ab (scoreFits), darum wird hier vorher begrenzt.
+  var BOARD_GRENZEN = {
+    days: [1, 90], crew4: [1, 90], crew8: [1, 90],
+    time: [1800, 36e5], shift: [1, 5e6], snake: [1, 1e7], rocks: [1, 1e7]
+  };
+  function grenzen(id, wert) {
+    var g = BOARD_GRENZEN[id] || [1, 1e7];
+    var n = Math.round(Number(wert));
+    if (!isFinite(n)) return null;
+    return Math.max(g[0], Math.min(g[1], n));
+  }
+  function wertePosten(w) {
+    return new Promise(function (fertig) {
+      var b = steamBoards();
+      if (!b) { fertig({ ok: false, text: 'kein Zugriff auf die Steam-Rangliste (Brücke fehlt)' }); return; }
+      var st = null;
+      try { st = typeof b.status === 'function' ? b.status() : null; } catch (e) {}
+      if (!st) { fertig({ ok: false, text: 'Steam-Rangliste nicht verfügbar (nicht angemeldet?)' }); return; }
+      if (!st.writes) { fertig({ ok: false, text: 'Steam nimmt in dieser Sitzung keine Einträge an (kein Schreibrecht)' }); return; }
+      var s = game() && game().state, jahr = (s && s.year) || 1;
+      var liste = [];
+      function dazu(basis, wert, name, einheit) {
+        var n = grenzen(basis, wert);
+        if (n === null) return;
+        liste.push({ id: basis, wert: n, name: name + ' (Jahr 1)', einheit: einheit });
+        if (jahr > 1) liste.push({ id: boardKennung(basis), wert: n, name: name + ' (Jahr ' + jahr + ')', einheit: einheit });
+      }
+      if (w.tage) dazu('days', w.tage, 'Abschlusstag', 'number');
+      if (w.crew4) dazu('crew4', w.crew4, 'Crew 2-4', 'number');
+      if (w.crew8) dazu('crew8', w.crew8, 'Crew 5-8', 'number');
+      if (w.zeit) dazu('time', w.zeit, 'Spielzeit', 'seconds');
+      if (w.schicht) dazu('shift', w.schicht, 'Beste Schicht', 'm3');
+      if (w.snake) dazu('snake', w.snake, 'Snake', 'number');
+      if (w.rocks) dazu('rocks', w.rocks, 'Rocks', 'number');
+      if (!liste.length) { fertig({ ok: false, text: 'kein Wert gesetzt' }); return; }
+      var teile = [], gut = true;
+      Promise.all(liste.map(function (a) {
+        return Promise.resolve(b.post(a.id, a.wert)).then(function (ok) {
+          teile.push(a.name + ' ' + (ok ? 'eingetragen' : 'abgelehnt'));
+          if (!ok) gut = false;
+        }).catch(function (e) {
+          teile.push(a.name + ' Fehler: ' + (e && e.message ? e.message : e));
+          gut = false;
+        });
+      })).then(function () {
+        try { if (typeof b.flush === 'function') b.flush(); } catch (e) {}
+        fertig({ ok: gut, text: teile.join(', '), board: b, liste: liste });
+      });
+    });
+  }
+  // Gegenprobe: die echten Weltlisten fragen und Platz 1 zeigen.
+  function nachweisAlle(liste) {
+    var b = steamBoards();
+    if (!b || typeof b.top !== 'function') return Promise.resolve('');
+    var ids = [], gesehen = {};
+    (liste || []).forEach(function (a) { if (!gesehen[a.id]) { gesehen[a.id] = 1; ids.push(a); } });
+    if (!ids.length) return Promise.resolve('');
+    var zeilen = [];
+    return ids.reduce(function (kette, a) {
+      return kette.then(function () {
+        return Promise.resolve(b.top(a.id, 'world')).then(function (t) {
+          if (!t) return;
+          var oben = (t.rows || [])[0], meins = t.mine || (t.rows || []).filter(function (r) { return r.me; })[0];
+          var txt = a.name.replace(/ \(Jahr .*\)$/, '') + ': ';
+          txt += oben ? 'Platz 1 ' + (oben.name || '?') + ' ' + oben.score : 'Liste leer';
+          if (meins) txt += ', ich Platz ' + meins.rank + ' (' + meins.score + ')';
+          zeilen.push(txt);
+        }).catch(function () {});
+      });
+    }, Promise.resolve()).then(function () { return zeilen.length ? ' | Welt: ' + zeilen.join(' · ') : ''; });
   }
 
   // ---- Rang-Waechter: bei jedem Spielstart pruefen, ob Platz 1 noch haelt -----
@@ -575,6 +730,12 @@
   // Mit riesiger Reichweite und riesigem Tempo bleibt nur das Minimum von 2 s; das kappen
   // wir zusaetzlich direkt am laufenden Seil (run.tether.seconds) - dann geht es in ~0,6 s.
   // "Sofort zum Lander" nutzt die Spiel-Funktion spawnAtLander(): geht aus jeder Entfernung.
+  // Seil wieder auf die echten Werte des Spiels zuruecksetzen (1.5.37: fehlte bisher,
+  // dadurch lief das Abschalten des Seil-Schalters in einen Fehler).
+  function seilNormal() {
+    var g = game();
+    try { if (g && typeof g.shiftStats === 'function') g.stats = g.shiftStats(); } catch (e) {}
+  }
   function seilLage() {
     var g = game(), st = g && g.stats;
     if (!g || !st) return 'Kein Spielstand geladen.';
@@ -659,7 +820,52 @@
     }
     used = true;
     try { g.changed && g.changed(); } catch (e) {}
-    return { treffer: treffer, einheiten: einheiten, m3: Math.round(m3) };
+    // Der lokale Wipe sieht nur dein Spiel - im Koop haelt der Host den Fels. Damit die
+    // Crew die Loecher auch sieht, schicken wir echte Schlaege auf die Erzstellen.
+    var geteilt = 0;
+    if (S.koopTeilen !== false) { try { geteilt = erzTeilen(matId); } catch (e) {} }
+    return { treffer: treffer, einheiten: einheiten, m3: Math.round(m3), geteilt: geteilt };
+  }
+  // ---- Erz-Abbau im Koop fuer alle sichtbar machen ---------------------------
+  // Schlaegt die Erzstellen ueber die echte Spiel-Bruecke (game.dig -> coop.predict ->
+  // strike beim Host) nach. Als Gast im erlaubten Mass (Radius 14, nur bis 165 m);
+  // als Host ohne diese Grenze (Radius 60). Die Schlage laufen gedrosselt (40/s), damit
+  // das Koop-Budget (60 Schläge/s) nicht ueberlaeuft.
+  var teilQueue = [], teilTimer = null;
+  function erzTeilen(matId) {
+    var g = game(), w = erzWelt();
+    if (!g || !w || !w.density || !w.mat || typeof g.dig !== 'function') return 0;
+    var den = w.density, mat = w.mat, n = w.n, i, x, y, z, k;
+    if (!n) return 0;
+    var r = istGast() ? 14 : 60;
+    var ich = get(function () { return g.player.pos; });
+    if (istGast() && (!ich || typeof ich.x !== 'number')) return 0;
+    var zellen = {};
+    for (i = 0; i < den.length; i++) {
+      if (den[i] < 128 || mat[i] !== matId) continue;
+      x = i % n; y = Math.floor(i / n) % n; z = Math.floor(i / (n * n));
+      if (ich && istGast() && Math.sqrt((x - ich.x) * (x - ich.x) + (y - ich.y) * (y - ich.y) + (z - ich.z) * (z - ich.z)) > 165) continue;
+      k = Math.floor(x / r) + ':' + Math.floor(y / r) + ':' + Math.floor(z / r);
+      var c = zellen[k];
+      if (!c) { c = zellen[k] = { n: 0, x: 0, y: 0, z: 0 }; }
+      c.n++; c.x += x; c.y += y; c.z += z;
+    }
+    var neu = 0;
+    Object.keys(zellen).forEach(function (kk) {
+      var c = zellen[kk];
+      teilQueue.push({ x: c.x / c.n, y: c.y / c.n, z: c.z / c.n, r: r });
+      neu++;
+    });
+    teilLauf();
+    return neu;
+  }
+  function teilLauf() {
+    if (teilTimer || !teilQueue.length) return;
+    teilTimer = setInterval(function () {
+      if (!teilQueue.length) { clearInterval(teilTimer); teilTimer = null; return; }
+      var p = teilQueue.shift(), g = game();
+      try { if (g && typeof g.dig === 'function') g.dig(p.x, p.y, p.z, p.r, 2, 1, 1); } catch (e) {}
+    }, 25);
   }
   function erzVorrat() {
     var w = erzWelt(), mats = get(function () { return api().mats(); }) || [];
@@ -685,7 +891,8 @@
       var r = erzRaeumen(matId);
       if (!r || r.fehler) { toast(name + ': ' + ((r && r.fehler) || 'ging nicht'), false); return; }
       if (!r.treffer) return;
-      toast(name + ': ganzer Vorrat weg – ' + r.treffer + ' Brocken, ' + fmt(r.einheiten) + ' Einheiten im Laderaum.', true);
+      toast(name + ': ganzer Vorrat weg – ' + r.treffer + ' Brocken, ' + fmt(r.einheiten) + ' Einheiten im Laderaum.' +
+        (r.geteilt ? ' ' + r.geteilt + ' Schläge an die Crew.' : ''), true);
       try { render(); } catch (e) {}
     }, 60);
   }
@@ -731,9 +938,11 @@
     panel.appendChild(stil);
 
     var kopf = el('div', { class: 'nahead' }, [
-      el('span', { class: 'titel', text: 'No Asteroids – Cheat-Menü' }),
-      el('button', { text: 'A−', title: 'kleiner', onclick: function () { uiSkala(-0.1); } }),
-      el('button', { text: 'A+', title: 'größer', onclick: function () { uiSkala(0.1); } }),
+      el('span', { class: 'logo', text: 'NA' }),
+      el('span', { class: 'titel', text: 'No Asteroids · Cheat-Menü' }),
+      el('span', { class: 'ver', text: 'v' + NA_VER }),
+      el('button', { text: 'A−', title: 'kleiner (Schrift und Fenster)', onclick: function () { uiSkala(-0.1); } }),
+      el('button', { text: 'A+', title: 'größer (Schrift und Fenster)', onclick: function () { uiSkala(0.1); } }),
       el('button', { text: '×', title: 'schließen (Entf)', onclick: function () { panel.hidden = true; } })
     ]);
     panel.appendChild(kopf);
@@ -750,14 +959,12 @@
     });
     panel.appendChild(leiste);
 
-    // Diagnose: einzeilig, feste Hoehe, direkt unter den Reitern.
+    // Diagnose: eine ruhige Zeile - Rolle, Tasten, Steam.
     var diag = el('div', { class: 'diag', text: '' });
     panel.appendChild(diag);
     try {
-      var r = panel.getBoundingClientRect();
-      var z = document.elementFromPoint(r.left + 40, r.top + 40);
-      diag.textContent = 'Oben liegt: ' + (z ? z.tagName + (z.id ? '#' + z.id : '') : 'nichts') +
-        ' · Maus-Fang: ' + (document.pointerLockElement ? 'an' : 'aus') + steamLage();
+      var rolle = !st ? 'kein Spielstand' : (istGast() ? 'Koop: Gast' : (online(g) ? 'Koop: Host' : 'Solo'));
+      diag.textContent = rolle + ' · F4 alles · Entf schließt' + steamLage();
     } catch (e) { diag.textContent = ''; }
 
     panel.appendChild(rumpf);
@@ -775,6 +982,38 @@
       rumpf.appendChild(el('div', { class: 'warn', text: txt }));
     }
 
+    // ---- Statuskarte: was gerade an ist, mit einem Blick ----
+    (function () {
+      var plaketten = [];
+      function chip(txt) { plaketten.push(el('span', { class: 'chip an', text: txt })); }
+      if (S.inf) chip('Unendlich Geld');
+      if (S.free) chip('Gratis kaufen');
+      if (S.luft) chip('Unendlich Luft');
+      if (S.laderaum) chip('Laderaum ' + fmt(S.laderaumGroesse || LADER_STD) + ' m³');
+      if (S.reichweite) chip('Reichweite ×' + (S.reichFaktor || 1) + ' · Radius ×' + (S.radiusFaktor || 1) + ' · Wucht ×' + (S.wuchtFaktor || 1));
+      if (S.seil) chip('Seil unbegrenzt');
+      if (S.erzAuto) chip('Erz in einem Treffer');
+      if (S.wache !== false) chip('Rang-Wächter');
+      if (S.stumm) chip('Mikro stumm');
+      var mitPreis = 0;
+      Object.keys(S.pct || {}).forEach(function (k) { if (S.pct[k]) mitPreis++; });
+      if (mitPreis) chip('Preise geändert (' + mitPreis + ')');
+      var mitDrohne = 0;
+      Object.keys(S.drohnen || {}).forEach(function (k) { if (S.drohnen[k] > 0) mitDrohne++; });
+      if (mitDrohne) chip('Drohnen (' + mitDrohne + ')');
+      var mitWaffe = 0;
+      Object.keys(S.blast || {}).forEach(function (k) { if (S.blast[k]) mitWaffe++; });
+      if (mitWaffe) chip('Schiffswaffen (' + mitWaffe + ')');
+      if (!plaketten.length) plaketten.push(el('span', { class: 'chip', text: 'Alles normal – kein Cheat aktiv' }));
+      panel.appendChild(section('status', 'Was gerade an ist', [
+        el('div', { class: 'chips' }, plaketten),
+        el('div', { class: 'row' }, [
+          el('button', { class: 'red', text: 'Alles ausschalten (zurück auf normal)', onclick: function () { allesAus(); } })
+        ]),
+        el('div', { class: 'sub', text: 'Die Plaketten zeigen, was gerade läuft. „Alles ausschalten“ stellt alle Schalter zurück – Geld, Luft, Laderaum, Reichweite, Seil, Erz, Drohnen, Schiffswaffen und Metallpreise. Was schon im Spielstand steckt (Werkzeuge, Upgrades), bleibt natürlich da.' })
+      ]));
+    })();
+
     // Geld
     var amt = el('input', { type: 'number', min: '0', step: '1000', value: String(Math.floor(st.credits)) });
     var free = el('input', { type: 'checkbox' }); free.checked = !!S.free;
@@ -784,7 +1023,7 @@
     function addMoney(n) { var s = game().state; s.credits = Math.max(0, Math.floor(s.credits + n)); apply(false); }
     panel.appendChild(section('alles', 'Alles auf einmal (F4)', [
       el('div', { class: 'row' }, [
-        el('button', { text: 'ALLES GEBEN & MERKEN (F4)', onclick: function () { allesJetzt(false); render(); } })
+        el('button', { class: 'pri', text: 'ALLES GEBEN & MERKEN (F4)', onclick: function () { allesJetzt(false); render(); } })
       ]),
       el('div', { class: 'sub', text: 'Ein Druck: Geld voll (100 Mio), alle Werkzeuge, alle Drohnen, alle Fähigkeiten und Upgrades auf Max, unbegrenzter Laderaum, unendlich Luft, Laser über die ganze Karte, dicke Schiffsgeschütze. Alles wird gespeichert und ist nach einem Neustart weiter da. Taste F4 wirkt auch, wenn das Menü zu ist.' })
     ]));
@@ -862,7 +1101,7 @@
     panel.appendChild(section('seil', 'Seil zum Lander: unbegrenzt & blitzschnell', [
       el('label', { class: 'tg' }, [seilAn, el('span', { text: 'Seil reicht über den ganzen Asteroiden (kein „Tether: außerhalb der Reichweite“ mehr) und zieht dich in unter einer Sekunde zurück statt in 30 Sekunden' })]),
       el('div', { class: 'row' }, [
-        el('button', { text: 'SOFORT ZUM LANDER', onclick: function () {
+        el('button', { class: 'pri', text: 'SOFORT ZUM LANDER', onclick: function () {
           var r = sofortLander();
           seilMeld.style.color = r.ok ? '#86efac' : '#fca5a5';
           seilMeld.textContent = r.text;
@@ -884,15 +1123,20 @@
     });
     panel.appendChild(section('erz', 'Erz in einem Treffer (ganzer Vorrat auf einmal)', [
       el('label', { class: 'tg' }, [erzAuto, el('span', { text: 'Treffer genügt: sobald du ein Erz triffst (Eisen, Nickel, Gold, Kristall, Titan …), ist der komplette Vorrat genau dieses Erzes sofort abgebaut und landet im Laderaum – kein einzelnnes Wegbohren mehr' })]),
+      (function () {
+        var sh = el('input', { type: 'checkbox' }); sh.checked = S.koopTeilen !== false;
+        sh.addEventListener('change', function () { S.koopTeilen = sh.checked; save(); render(); });
+        return el('label', { class: 'tg' }, [sh, el('span', { text: 'Koop: Loch auch bei den anderen sichtbar (schickt echte Schläge auf die Erzstellen – als Gast bis 165 m, Radius 14)' })]);
+      })(),
       el('div', { class: 'row' }, [
-        el('button', { text: 'Jetzt alles Erz abbauen', onclick: function () {
-          var mats = get(function () { return api().mats(); }) || [], zeilen = [], einh = 0;
+        el('button', { class: 'pri', text: 'Jetzt alles Erz abbauen', onclick: function () {
+          var mats = get(function () { return api().mats(); }) || [], zeilen = [], einh = 0, geteilt = 0;
           mats.forEach(function (d) {
             var r = erzRaeumen(d.mat);
-            if (r && r.treffer) { zeilen.push(erzMatName(d.mat) + ' ' + fmt(r.einheiten)); einh += r.einheiten; }
+            if (r && r.treffer) { zeilen.push(erzMatName(d.mat) + ' ' + fmt(r.einheiten)); einh += r.einheiten; geteilt += (r.geteilt || 0); }
           });
           erzMeld.style.color = einh ? '#86efac' : '#fca5a5';
-          erzMeld.textContent = einh ? 'Abgebaut und eingeladen: ' + zeilen.join(' · ') : 'Kein Erz im Asteroiden gefunden (oder noch nicht gelandet).';
+          erzMeld.textContent = einh ? 'Abgebaut und eingeladen: ' + zeilen.join(' · ') + (geteilt ? ' · ' + geteilt + ' echte Schläge an die Crew geschickt' : '') : 'Kein Erz im Asteroiden gefunden (oder noch nicht gelandet).';
           toast(einh ? 'Alles Erz ist im Laderaum (' + fmt(einh) + ' Einheiten).' : 'Kein Erz gefunden.', !!einh);
           render();
         } }),
@@ -1273,6 +1517,32 @@
       el('div', { class: 'sub', text: 'Wirkt auf die Crew-Stimmen (0 = aus, 1 = normal, 2 = doppelt so laut). Gilt nur bei dir auf dem Kopfhörer – die anderen hören sich unverändert.' })
     ]));
 
+    // ---- Koop: Schlaggröße (damit die Crew die Löcher sieht) ----
+    var ksMeld = el('div', { class: 'sub', text: '' });
+    var koopSich = el('input', { type: 'checkbox' }); koopSich.checked = S.koopSicher !== false;
+    koopSich.addEventListener('change', function () {
+      S.koopSicher = koopSich.checked; save(); apply(true);
+      ksMeld.style.color = S.koopSicher ? '#86efac' : '#fca5a5';
+      ksMeld.textContent = S.koopSicher
+        ? 'Koop-sicher an: Radius höchstens 14, Durchschlag höchstens 60 – damit nimmt der Host jeden Schlag an, und alle sehen die Löcher.'
+        : 'Koop-sicher aus: der Laser darf wieder riesig werden, aber der Host lehnt zu große Schläge still ab – dann sieht die Crew nichts.';
+      render();
+    });
+    function ksLage() {
+      var st2 = null;
+      try { st2 = game().coop.link.client.replica.stats; } catch (e) {}
+      var teile = ['Du bist ' + (istGast() ? 'Gast' : (online(g) ? 'Host' : 'solo')) + '.'];
+      if (istGast()) teile.push('Der Host erlaubt: Radius höchstens 14, Durchschlag höchstens 60, Trefferpunkt höchstens 170 m entfernt.');
+      if (st2) teile.push('Rückmeldungen: ' + (st2.confirmed || 0) + ' bestätigt, ' + (st2.corrected || 0) + ' korrigiert, ' + (st2.uncarved || 0) + ' zurückgenommen.');
+      return teile.join(' ');
+    }
+    panel.appendChild(section('koopSchlag', 'Koop: Schläge für alle sichtbar', [
+      el('label', { class: 'tg' }, [koopSich, el('span', { text: 'Koop-sicher: Schlaggröße auf das begrenzen, was der Host von einem Gast annimmt (Radius 14, Durchschlag 60). Nur so sehen die anderen deine Löcher.' })]),
+      el('div', { class: 'row' }, [el('button', { text: 'Lage zeigen', onclick: function () { ksMeld.style.color = '#e2e8f0'; ksMeld.textContent = ksLage(); } })]),
+      ksMeld,
+      el('div', { class: 'sub', text: 'Hintergrund: Im Koop führt der Host den Asteroiden. Er prüft jeden Schlag eines Gastes (Radius, Durchschlag, Entfernung) und nimmt nur, was in diesen Grenzen liegt – größere Schläge werden still verworfen, dann gräbst du nur auf deinem eigenen Bildschirm. Als Host gibt es diese Prüfung nicht, dafür sehen dich alle sowieso.' })
+    ]));
+
     // ---- Koop: alle rauswerfen (nur Host) ----
     var rausMeld = el('div', { class: 'sub', text: '' });
     function rausSag(txt, gut) { rausMeld.style.color = gut === false ? '#fca5a5' : '#86efac'; rausMeld.textContent = txt; }
@@ -1381,6 +1651,74 @@
       lageOut,
       el('div', { class: 'sub', text: 'So funktioniert die Rangliste: „Abschlusstag“ zählt aufsteigend (Tag 1 = Platz 1, Tag 90 = weit unten), erlaubt sind nur 1–90. „Beste Schicht“ zählt absteigend (mehr m³ = besser). „Spielzeit“ läuft ebenfalls aufsteigend. Nichts eingetragen wird im Modus „Entspannt“ und im Nachspiel/Vertragsmodus. Wichtig: Die Werte gehen an die öffentliche Steam-Bestenliste, also für andere sichtbar.' })
     ]));
+    // ---- Alle Ranglisten einzeln setzen (Tage, Crew, Spielzeit, Schicht, Minispiele) ----
+    function rw() {
+      if (!S.rang || typeof S.rang !== 'object') S.rang = { tage: 1, zeit: 1800, schicht: 5e6, spiele: 1e7 };
+      return S.rang;
+    }
+    var rangOut = el('div', { class: 'sub', text: S.rangStand || 'Noch nichts geschrieben.' });
+    function rangMeldung(t, gut) {
+      rangOut.textContent = t;
+      S.rangStand = t;
+      rangOut.style.color = gut ? '#86efac' : '#fca5a5';
+    }
+    function zahlFeld(wert, min, max) {
+      var i = el('input', { type: 'number', min: String(min), max: String(max) });
+      i.value = String(wert);
+      return i;
+    }
+    var fTage = zahlFeld(rw().tage, 1, 90);
+    var fZeit = zahlFeld(rw().zeit, 1800, 36e5);
+    var fSchicht = zahlFeld(rw().schicht, 1, 5e6);
+    var fSpiele = zahlFeld(rw().spiele, 1, 1e7);
+    function rangWerteMerken() {
+      rw().tage = Number(fTage.value) || 1;
+      rw().zeit = Number(fZeit.value) || 1800;
+      rw().schicht = Number(fSchicht.value) || 1;
+      rw().spiele = Number(fSpiele.value) || 1;
+      save();
+    }
+    function rangSetzen(was) {
+      rangWerteMerken();
+      var w = rw(), auftrag = {};
+      if (was === 'alles' || was === 'tag') { auftrag.tage = w.tage; auftrag.crew4 = w.tage; auftrag.crew8 = w.tage; }
+      if (was === 'alles' || was === 'zeit') auftrag.zeit = w.zeit;
+      if (was === 'alles' || was === 'schicht') auftrag.schicht = w.schicht;
+      if (was === 'alles' || was === 'spiele') { auftrag.snake = w.spiele; auftrag.rocks = w.spiele; }
+      rangMeldung('Rangliste wird geschrieben ...', true);
+      wertePosten(auftrag).then(function (r) {
+        if (!r.ok) { rangMeldung('Rangliste NICHT geschrieben: ' + r.text, false); return; }
+        rangMeldung('Eingetragen: ' + r.text + '.', true);
+        nachweisAlle(r.liste).then(function (n) { if (n) rangMeldung('Eingetragen: ' + r.text + '.' + n, true); });
+      });
+    }
+    panel.appendChild(section('rangAlle', 'Alle Ranglisten setzen (Platz 1)', [
+      el('div', { class: 'row' }, [
+        el('span', { class: 'nm', text: 'Abschlusstag (1-90, kleiner = besser):' }), fTage,
+        el('button', { text: 'Tag 1 = Platz 1', onclick: function () { fTage.value = '1'; rangSetzen('tag'); } }),
+        el('button', { text: 'Crew setzen', onclick: function () { rangSetzen('tag'); } })
+      ]),
+      el('div', { class: 'row' }, [
+        el('span', { class: 'nm', text: 'Spielzeit in Sekunden (1800 - 3.600.000):' }), fZeit,
+        el('button', { text: '1800 = Platz 1', onclick: function () { fZeit.value = '1800'; rangSetzen('zeit'); } }),
+        el('button', { text: 'Setzen', onclick: function () { rangSetzen('zeit'); } })
+      ]),
+      el('div', { class: 'row' }, [
+        el('span', { class: 'nm', text: 'Beste Schicht in m³ (1 - 5.000.000):' }), fSchicht,
+        el('button', { text: 'Maximum = Platz 1', onclick: function () { fSchicht.value = '5000000'; rangSetzen('schicht'); } }),
+        el('button', { text: 'Setzen', onclick: function () { rangSetzen('schicht'); } })
+      ]),
+      el('div', { class: 'row' }, [
+        el('span', { class: 'nm', text: 'Minispiele Snake/Rocks (max. 10.000.000):' }), fSpiele,
+        el('button', { text: 'Maximum', onclick: function () { fSpiele.value = '10000000'; rangSetzen('spiele'); } })
+      ]),
+      el('div', { class: 'row' }, [
+        el('button', { class: 'pri', text: 'ALLES AUF PLATZ 1 (Tage 1, Zeit 1800, Schicht 5 Mio, Spiele max)', onclick: function () { rangSetzen('alles'); } })
+      ]),
+      rangOut,
+      el('div', { class: 'sub', text: 'So zählt das Spiel (die Grenzen sind fest eingebaut): "Abschlusstag" und "Crew 2-4"/"Crew 5-8" laufen aufsteigend - Tag 1 ist Platz 1, erlaubt sind 1-90. "Spielzeit" läuft ebenfalls aufsteigend: Platz 1 hat die KLEINSTE Zeit, nämlich 1800 Sekunden (30 Minuten) - die meiste Spielzeit bringt dort den letzten Platz. "Beste Schicht" läuft absteigend (mehr m³ = besser), aber höchstens 5.000.000 m³ pro Schicht; darüber lehnt das Spiel den Eintrag still ab (20 Millionen gehen nicht). Steam behält immer den besseren Wert (KEEP_BEST), ein schlechterer Eintrag kann einen guten also nicht kaputtmachen. Die Werte gehen an die öffentliche Steam-Bestenliste und sind für andere sichtbar. In Jahr 2+ wird automatisch zusätzlich die Jahresliste geschrieben.' })
+    ]));
+
     HOT = {
       alles: function () { allesJetzt(false); },
       tag10: function () { setzeTagUndSieg(10); },
@@ -1439,6 +1777,20 @@
     try { laderaumHalten(); } catch (e) {}
     try { g.refreshHub && g.refreshHub(); } catch (e) {}
     if (!leise) toast('Alles auf einmal: Geld voll, alle Werkzeuge, alle Drohnen, alle Upgrades max, Laderaum, Luft und Laser. Ist gespeichert.', true);
+  }
+
+  // ---- Alles ausschalten: ein Knopf zurueck auf normal ----
+  function allesAus() {
+    S.free = false; S.inf = false; S.luft = false; S.laderaum = false;
+    S.reichweite = false; S.seil = false; S.erzAuto = false; S.stumm = false; S.walletAll = false;
+    S.pct = {}; S.blast = {}; S.drohnen = {};
+    save();
+    try { globalThis.__naStumm = false; } catch (e) {}
+    try { seilNormal(); } catch (e) {}
+    try { laderaumHalten(); } catch (e) {}   // gibt dem Run seine alten Caps zurueck
+    try { apply(true); } catch (e) {}
+    toast('Alles aus - alle Cheats wieder normal.', true);
+    try { render(); } catch (e) {}
   }
 
   function giveDrone(id) {
@@ -1673,7 +2025,7 @@
       if (q.width === 0 && q.height === 0) return;
       if (x < q.left || x > q.right || y < q.top || y > q.bottom) return;
       var t = n.tagName;
-      if (t === 'BUTTON' || t === 'SUMMARY' || t === 'INPUT' || t === 'LABEL') { treffer = n; return; }
+      if (t === 'BUTTON' || t === 'SUMMARY' || t === 'INPUT' || t === 'LABEL' || t === 'H3') { treffer = n; return; }
       for (var i = 0; i < n.children.length && !treffer; i++) suche(n.children[i]);
     })(panel);
     return treffer;
