@@ -108,3 +108,13 @@ dahinter bjustincobb Tag 6.
 - Installiert (570.445.274 Bytes), `node --check` OK, Version 1.5.22 im HTML.
   Katalog 1.5.22 (68.373 Bytes, sha256 e0cf6cc2…, Commit d7b3318), Zustand 1.5.22, gepusht.
 - Abgelehnt (bewusst): Kick-/Ban-Rechte als Gast. Kick bleibt Sache des Hosts.
+
+## 1.5.23 – Ein Knopf (F4): alles geben und merken
+- Neue globale Funktion `allesJetzt()` in nacheat.js: Geld 100 Mio + Unendlich-Schalter, alle
+  Werkzeuge (`giveTools`), alle Drohnen (`giveDrone`), Fähigkeiten/Werkzeug-/Geschütz-/
+  Sprengstoff-Upgrades auf Max, alle Drohnen-Upgrades auf Max, Laderaum unbegrenzt, unendlich
+  Luft, Reichweite ×500 / Radius ×6 / Wucht ×10, Schiffsgeschütze ×20.
+- Danach `save()` -> Einstellungen liegen dauerhaft in localStorage (bleiben nach Neustart).
+- Knopf "ALLES GEBEN & MERKEN (F4)" als erste Sektion im Menü; Taste F4 im keydown-Handler.
+- Installiert (577.602.098 Bytes), `node --check` OK, Version 1.5.23 im HTML.
+  Katalog 1.5.23 (71.345 Bytes, sha256 4f1c55c9…, Commit 0544102), Zustand 1.5.23, gepusht.
