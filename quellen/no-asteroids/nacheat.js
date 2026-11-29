@@ -14,7 +14,7 @@
    1.5.8: Maus-Fang des Spiels (Pointer Lock) wird abgeschaltet, solange das Menue
    offen ist - vorher gingen Klicks im Hub am Menue vorbei ins Spiel.
    1.5.7: Panel nimmt wieder Klicks an (pointer-events), bleibt im Vordergrund und
-   hat Tastenkuerzel: F9 = Tag 10 + Sieg, F10 = Tag 1 + Sieg, F8 = Sieg jetzt.
+   hat Tastenkuerzel: F9 = Tag 10 + Sieg, F10 = Tag 1 + Sieg, F8 = Sieg jetzt, F4 = alles geben.
   1.5.20: F9 und neuer Knopf setzen Tag 10 + Sieg (auf Wunsch: "in 10 Tagen geschafft").
    Knopf "AUF PLATZ 1 (Tag 5 + Sieg)".
    1.5.6: Ein-Klick-Knopf "Auf Platz 1" (Tag 1 + Sieg) in der Sektion Tag & Rangliste.
@@ -278,6 +278,13 @@
     var inf = el('input', { type: 'checkbox' }); inf.checked = !!S.inf;
     inf.addEventListener('change', function () { S.inf = inf.checked; if (S.inf) used = true; save(); tick(); render(); });
     function addMoney(n) { var s = game().state; s.credits = Math.max(0, Math.floor(s.credits + n)); apply(false); }
+    panel.appendChild(section('alles', 'Alles auf einmal (F4)', [
+      el('div', { class: 'row' }, [
+        el('button', { text: 'ALLES GEBEN & MERKEN (F4)', onclick: function () { allesJetzt(false); render(); } })
+      ]),
+      el('div', { class: 'sub', text: 'Ein Druck: Geld voll (100 Mio), alle Werkzeuge, alle Drohnen, alle Fähigkeiten und Upgrades auf Max, unbegrenzter Laderaum, unendlich Luft, Laser über die ganze Karte, dicke Schiffsgeschütze. Alles wird gespeichert und ist nach einem Neustart weiter da. Taste F4 wirkt auch, wenn das Menü zu ist.' })
+    ]));
+
     panel.appendChild(section('geld', 'Geld', [
       el('div', { class: 'row' }, [el('span', { class: 'nm', text: 'Kontostand: ' + fmt(st.credits) })]),
       el('div', { class: 'row' }, [
@@ -764,6 +771,7 @@
       el('div', { class: 'sub', text: 'So funktioniert die Rangliste: „Abschlusstag“ zählt aufsteigend (Tag 1 = Platz 1, Tag 90 = weit unten), erlaubt sind nur 1–90. „Beste Schicht“ zählt absteigend (mehr m³ = besser). „Spielzeit“ läuft ebenfalls aufsteigend. Nichts eingetragen wird im Modus „Entspannt“ und im Nachspiel/Vertragsmodus. Wichtig: Die Werte gehen an die öffentliche Steam-Bestenliste, also für andere sichtbar.' })
     ]));
     HOT = {
+      alles: function () { allesJetzt(false); },
       tag10: function () { setzeTagUndSieg(10); },
       tag1: function () { setzeTagUndSieg(1); },
       tag3: function () { setzeTagUndSieg(3); },
@@ -780,6 +788,48 @@
       if (s.toolsHad && s.toolsHad.indexOf(t.id) < 0) s.toolsHad.push(t.id);
     });
   }
+  // ---- Ein Knopf (F4): alles auf einmal + dauerhaft gespeichert ----
+  function allesJetzt(leise) {
+    var g = get(function () { return game(); });
+    if (!g || !g.state) { if (!leise) toast('Kein Spielstand geladen - starte erst eine Partie.', false); return; }
+    var A = get(function () { return api(); }) || {}, s = g.state;
+    // Geld
+    S.infAmount = Math.max(Number(S.infAmount) || 0, 1e8);
+    S.inf = true;
+    s.credits = S.infAmount;
+    // Werkzeuge und Drohnen
+    try { giveTools(); } catch (e) {}
+    var dr = get(function () { return A.drones(); }) || {};
+    Object.keys(dr).forEach(function (id) { try { giveDrone(id); } catch (e) {} });
+    // Fähigkeiten, Werkzeug-, Geschütz-, Sprengstoff-Upgrades auf Max
+    [[A.skills(), s.skills], [A.toolUps(), s.toolUps], [A.gunUps(), s.gunUps], [A.chargeUps(), s.chargeUps]]
+      .forEach(function (p) {
+        var defs = list(p[0]), o = p[1];
+        if (!defs.length || !o) return;
+        defs.forEach(function (d) { var m = Number(d.max); if (isFinite(m)) o[d.id] = m; });
+      });
+    // Drohnen-Upgrades
+    var dUps = get(function () { return A.droneUps(); }) || {};
+    Object.keys(dUps).forEach(function (id) {
+      if (!s.droneUps) s.droneUps = {};
+      if (!s.droneUps[id]) s.droneUps[id] = {};
+      list(dUps[id]).forEach(function (u) { var m = Number(u.max); if (isFinite(m)) s.droneUps[id][u.id] = m; });
+    });
+    // Laderaum, Luft, Reichweite, Schiffsgeschütze
+    S.laderaum = true; S.luft = true;
+    S.reichweite = true; S.reichFaktor = 500; S.radiusFaktor = 6; S.wuchtFaktor = 10;
+    Object.keys(get(function () { return A.modules(); }) || {}).forEach(function (k) {
+      var d = get(function () { return A.modules()[k]; });
+      if (d && (d.kind === 'gun' || d.kind === 'strike')) S.blast[d.id] = { r: 20, p: 20 };
+    });
+    used = true;
+    save();                 // alles dauerhaft merken (bleibt nach Neustart)
+    try { apply(true); } catch (e) {}
+    try { laderaumHalten(); } catch (e) {}
+    try { g.refreshHub && g.refreshHub(); } catch (e) {}
+    if (!leise) toast('Alles auf einmal: Geld voll, alle Werkzeuge, alle Drohnen, alle Upgrades max, Laderaum, Luft und Laser. Ist gespeichert.', true);
+  }
+
   function giveDrone(id) {
     var s = game().state;
     if (!s.drones) s.drones = [];
@@ -1004,12 +1054,13 @@
   }
   window.addEventListener('keydown', function (e) {
     var c = e.code || e.key;
-    if (c !== 'F9' && c !== 'F10' && c !== 'F8') return;
+    if (c !== 'F9' && c !== 'F10' && c !== 'F8' && c !== 'F4') return;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.repeat) return;
     if (!panel || panel.hidden) toggle();
-    if (c === 'F9') hotkey('tag10');
+    if (c === 'F4') hotkey('alles');
+    else if (c === 'F9') hotkey('tag10');
     else if (c === 'F10') hotkey('tag1');
     else if (c === 'F8') hotkey('sieg');
   }, true);
