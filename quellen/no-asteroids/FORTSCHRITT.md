@@ -96,3 +96,15 @@ dahinter bjustincobb Tag 6.
 - Installiert (563.291.371 Bytes), `node --check` OK, Gegenprobe HTML: Version 1.5.21, Marker 1,
   `coop-pass` 3x, `pwAuto` 10x. Katalog 1.5.21 (65.162 Bytes, sha256 4afc56fa…, Commit a66f562),
   Zustand 1.5.21, gepusht.
+
+## 1.5.22 – Alle Crew-Stimmen gleichzeitig regeln
+- Spiel-Code: Lautstärke je Sprecher läuft über die Koop-Aktionen `setGain(id, wert)` (0…2) und
+  `setMuted(id, an)`; Regler-Popup `this.vol` liest `button[data-coop="voice"][data-id]`.
+- Patch (bauen.py): `constructor(e){this.actions=e,this.el.id=`coop`` -> zusätzlich
+  `globalThis.__naCoop=e`; `setGain:(e,t)=>this.voice?.setGain(e,t)` -> setzt `__naCoop=this`.
+  Damit ist das Aktionsobjekt von außen erreichbar (Gegenprobe `__naCoop` 2x im JS).
+- nacheat.js: Sektion "Koop: alle Stimmen gleichzeitig" – Alle lauter (×1,25), Alle leiser (×0,8),
+  Alle stumm (`setMuted`), Alle normal (Gain 1). IDs kommen aus dem Koop-Fenster.
+- Installiert (570.445.274 Bytes), `node --check` OK, Version 1.5.22 im HTML.
+  Katalog 1.5.22 (68.373 Bytes, sha256 e0cf6cc2…, Commit d7b3318), Zustand 1.5.22, gepusht.
+- Abgelehnt (bewusst): Kick-/Ban-Rechte als Gast. Kick bleibt Sache des Hosts.
