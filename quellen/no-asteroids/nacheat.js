@@ -1,4 +1,7 @@
 /* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
+   1.5.2: Als Gast laufen Kaeufe/Verkaeufe jetzt auf dem eigenen Spielstand
+   (der Coop-Befehl geht nicht mehr an den Host). Die gemeinsame Kasse der
+   anderen bleibt dadurch unberuehrt.
    Entf = Menue auf/zu. Wird vom Patcher als Inline-Skript in index.html eingebaut.
    Haken im Spielcode (vom Patcher gesetzt):
      globalThis.__naGame  = Spielobjekt (State, coop, changed() ...)
@@ -11,7 +14,7 @@
   globalThis.__naCheatLoaded = true;
 
   var KEY = 'na-cheat-v1';
-  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, luft: false, free: false, inf: false, infAmount: 100000000, blockAch: true };
+  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, luft: false, free: false, inf: false, infAmount: 100000000, blockAch: true, lokal: true };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
@@ -27,6 +30,30 @@
     return !!(get(function () { return c.hosting; }) || get(function () { return c.client; }));
   }
   function active() { var g = game(); return !!(g && g.state); }
+  function istGast() { var g = game(); return !!(g && g.coop && get(function () { return g.coop.client; })); }
+
+  // ---- Koop: als Gast alles auf dem eigenen Spielstand ausfuehren ----
+  // Im Koop schickt das Spiel Kaeufe/Verkaeufe als Befehl an den Host, dort wird
+  // gegen dessen Geld gebucht. Hier haengen wir uns davor: bei aktivem Cheat und
+  // Gast-Rolle laeuft der echte (lokale) Befehl direkt - auf deinem Spielstand.
+  var lokalW = {}; // gemerkte Original-Methoden des Spielobjekts
+  function lokalPatch() {
+    var g = game(), cmd = g && g.coop && g.coop.commands;
+    if (!cmd || !cmd.defs || !cmd.real || typeof cmd.real.get !== 'function') return;
+    Object.keys(cmd.defs).forEach(function (n) {
+      var d = cmd.defs[n];
+      if (!d || !d.spends || lokalW[n]) return;
+      var orig = g[n], echt = cmd.real.get(n);
+      if (typeof orig !== 'function' || typeof echt !== 'function') return;
+      lokalW[n] = orig;
+      g[n] = function () {
+        if (S.lokal !== false && anyCheatOn() && istGast()) {
+          try { used = true; return echt.apply(g, arguments); } catch (e) { try { console.warn('[nacheat] lokal:', n, e); } catch (e2) {} }
+        }
+        return lokalW[n].apply(g, arguments);
+      };
+    });
+  }
   function anyCheatOn() {
     if (S.free || S.inf || S.sprayTurbo || S.luft) return true;
     for (var k in S.pct) if (S.pct[k]) return true;
@@ -141,7 +168,10 @@
     if (!g || !st) { panel.appendChild(el('div', { class: 'warn', text: 'Noch kein Spielstand geladen – starte erst ein Spiel.' })); return; }
     // 1.5.1: Sperre entfernt - im Koop wirken die Cheats nur beim eigenen Spieler.
     if (online(g)) {
-      panel.appendChild(el('div', { class: 'warn', text: 'Koop aktiv - die Cheats wirken nur bei dir, Mitspieler merken nichts davon.' }));
+      var txt = istGast()
+        ? 'Koop aktiv (du bist Gast) - die Cheats wirken nur bei dir. Käufe und Verkäufe laufen mit dem Häkchen unten auf deinem eigenen Spielstand, die gemeinsame Kasse der anderen bleibt unberührt.'
+        : 'Koop aktiv (du bist Host) - die Cheats wirken bei allen, weil dein Spielstand der gemeinsame ist.';
+      panel.appendChild(el('div', { class: 'warn', text: txt }));
     }
 
     // Geld
@@ -161,7 +191,12 @@
         el('button', { text: '+100 Mio', onclick: function () { addMoney(1e8); } })
       ]),
       el('label', { class: 'tg' }, [inf, el('span', { text: 'Unendlich Geld (Kontostand bleibt bei ' + fmt(S.infAmount) + ')' })]),
-      el('label', { class: 'tg' }, [free, el('span', { text: 'Gratis kaufen (Geld wird beim Kaufen nicht abgezogen)' })])
+      el('label', { class: 'tg' }, [free, el('span', { text: 'Gratis kaufen (Geld wird beim Kaufen nicht abgezogen)' })]),
+      (function () {
+        var lk = el('input', { type: 'checkbox' }); lk.checked = S.lokal !== false;
+        lk.addEventListener('change', function () { S.lokal = lk.checked; save(); render(); });
+        return el('label', { class: 'tg' }, [lk, el('span', { text: 'Koop: als Gast selbst kaufen und verkaufen (läuft auf deinem Spielstand, die gemeinsame Kasse der anderen bleibt unberührt - Host-Kasse wird nicht belastet)' })]);
+      })()
     ]));
 
     // Ueberleben
@@ -413,6 +448,7 @@
     var g = game();
     if (!g || !g.state) { if (basis) sprayTurbo(false); return; }
     if (S.sprayTurbo || basis) sprayTurbo(!!S.sprayTurbo);
+    if (istGast()) lokalPatch();
     if (S.inf && g.state.credits < S.infAmount) {
       g.state.credits = S.infAmount; used = true;
       var now = Date.now();

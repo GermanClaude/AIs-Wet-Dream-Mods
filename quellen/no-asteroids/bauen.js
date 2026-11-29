@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const VERSION = '1.5.1';
+const VERSION = '1.5.2';
 const menue = fs.readFileSync(path.join(__dirname, 'nacheat.js'), 'utf8');
 if (menue.includes('</script')) throw new Error('nacheat.js darf kein </script enthalten');
 
