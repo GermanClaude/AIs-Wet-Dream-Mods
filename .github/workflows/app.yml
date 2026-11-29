@@ -1,0 +1,107 @@
+# AIs Wet Dream – App testen, bauen und (auf Wunsch) als neue Version veröffentlichen.
+#
+# - Jede Änderung in app/: Tests + Windows-Build als Artefakt (Actions → Lauf → „Artifacts“). Nichts wird veröffentlicht.
+# - Neue App-Version veröffentlichen: Actions → „App bauen“ → Run workflow → Version eintragen (z. B. 0.2.0).
+#   Dann entsteht ein Release v0.2.0, als „Latest“ markiert. Alle installierten Apps finden es über
+#   …/releases/latest/download/latest.yml und aktualisieren sich selbst.
+#   Mod-Releases (Tags „mod--…“) sind nie „Latest“ und stören das nicht.
+name: App bauen
+
+on:
+  push:
+    paths:
+      - 'app/**'
+      - '.github/workflows/app.yml'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Neue App-Version veröffentlichen (z. B. 0.2.0) – leer = nur bauen'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-${{ github.ref }}-${{ inputs.version }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm test
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+
+      - name: Version setzen
+        if: github.event_name == 'workflow_dispatch' && inputs.version != ''
+        env:
+          V: ${{ inputs.version }}
+        run: |
+          V="${V#v}"
+          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Version bitte wie 0.2.0 angeben"; exit 1; fi
+          npm version --no-git-tag-version --allow-same-version "$V"
+          echo "APP_VERSION=$V" >> "$GITHUB_ENV"
+
+      - name: Bauen
+        run: npx electron-builder --win nsis portable --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AIs-Wet-Dream-Windows
+          path: |
+            app/dist/AIs-Wet-Dream-Setup.exe
+            app/dist/AIs-Wet-Dream-portable.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Release veröffentlichen
+        if: github.event_name == 'workflow_dispatch' && inputs.version != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APP_VERSION }}
+          name: AIs Wet Dream ${{ env.APP_VERSION }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          fail_on_unmatched_files: true
+          files: |
+            app/dist/AIs-Wet-Dream-Setup.exe
+            app/dist/AIs-Wet-Dream-Setup.exe.blockmap
+            app/dist/AIs-Wet-Dream-portable.exe
+            app/dist/latest.yml
+          body: |
+            **AIs Wet Dream – Mod-Manager**
+
+            - `AIs-Wet-Dream-Setup.exe`: Installer, aktualisiert sich danach selbst.
+            - `AIs-Wet-Dream-portable.exe`: ohne Installation; zeigt neue Versionen an, Download von Hand.
+
+            Nicht signiert: Bei der Windows-SmartScreen-Warnung „Weitere Informationen“ → „Trotzdem ausführen“.
