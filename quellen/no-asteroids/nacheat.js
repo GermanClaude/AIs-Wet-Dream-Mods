@@ -256,7 +256,7 @@
   // Jede Sektion gehoert zu genau einem Reiter. Reihenfolge hier = Reihenfolge im Menue.
   var TABS = [
     ['start', 'Start', ['alles', 'geld', 'leben']],
-    ['abbau', 'Abbau', ['erz', 'werkzeug', 'laderaum', 'hacker']],
+    ['abbau', 'Abbau', ['erz', 'seil', 'werkzeug', 'laderaum', 'hacker']],
     ['handel', 'Handel', ['preise']],
     ['ups', 'Upgrades', ['skills', 'toolUps', 'gunUps', 'chargeUps', 'waffen', 'drohnen']],
     ['koop', 'Koop', ['koop', 'stimmen']],
@@ -351,6 +351,42 @@
       if (st && st.account) teile.push('Konto ' + String(st.account).slice(-6));
       return ' · ' + teile.join(', ');
     } catch (e) { return ' · Steam: Fehler'; }
+  }
+
+  // ---- Seil (Tether) zum Lander --------------------------------------------
+  // Das Spiel rechnet: seconds = max(2, Weg / stats.tether) - stats.tether ist also das
+  // Tempo in m/s, stats.tetherRange die Reichweite (tetherFar() prueft dagegen).
+  // Mit riesiger Reichweite und riesigem Tempo bleibt nur das Minimum von 2 s; das kappen
+  // wir zusaetzlich direkt am laufenden Seil (run.tether.seconds) - dann geht es in ~0,6 s.
+  // "Sofort zum Lander" nutzt die Spiel-Funktion spawnAtLander(): geht aus jeder Entfernung.
+  function seilLage() {
+    var g = game(), st = g && g.stats;
+    if (!g || !st) return 'Kein Spielstand geladen.';
+    var d = '', hand = '';
+    try { if (g.player && g.landerPos) d = ' · Entfernung zum Lander ' + Math.round(g.player.pos.distanceTo(g.landerPos)) + ' m'; } catch (e) {}
+    try { if (g.run && g.run.tether) hand = ' · Seil läuft'; } catch (e) {}
+    return 'Reichweite ' + Math.round(Number(st.tetherRange) || 0) + ' m · Tempo ' + Math.round(Number(st.tether) || 0) + ' m/s' + d + hand;
+  }
+  function seilHalten() {
+    if (!S.seil) return;
+    var g = game();
+    if (!g) return;
+    if (g.stats) { g.stats.tetherRange = 1e9; g.stats.tether = 5000; }
+    try {
+      var t = g.run && g.run.tether;
+      if (t && typeof t.seconds === 'number' && t.seconds > 0.6) t.seconds = 0.6;
+    } catch (e) {}
+  }
+  function sofortLander() {
+    var g = game();
+    if (!g || !g.state) return { ok: false, text: 'Kein Spielstand geladen.' };
+    if (typeof g.spawnAtLander !== 'function') return { ok: false, text: 'Das geht nur auf dem Asteroiden (im Run).' };
+    try {
+      g.spawnAtLander();
+      try { if (g.player && g.player.vel) g.player.vel.set(0, 0, 0); } catch (e) {}
+      try { if (g.run && g.run.tether) { g.run.tether = null; } } catch (e) {}
+      return { ok: true, text: 'Du stehst jetzt direkt vor dem Lander.' };
+    } catch (e) { return { ok: false, text: 'Ging nicht: ' + (e && e.message ? e.message : e) }; }
   }
 
   // ---- Erz in einem Treffer wegraeumen -------------------------------------
@@ -582,6 +618,31 @@
       el('div', { class: 'sub', text: r0
         ? 'Gilt sofort: Lander ' + fmt(r0.cargoCap) + ' m³ · Schiff ' + fmt(r0.holdCap) + ' m³. Steht auch im HUD als „x / Groesse“ – voll wird es praktisch nie.'
         : 'Gilt ab dem nächsten Run (also sobald du auf dem Asteroiden bist). Der Schiffsladeraum bleibt aus, wenn du ihn im Spiel noch nicht freigeschaltet hast.' })
+    ]));
+
+    // ---- Seil zum Lander ----
+    var seilMeld = el('div', { class: 'sub', text: '' });
+    var seilAn = el('input', { type: 'checkbox' }); seilAn.checked = !!S.seil;
+    seilAn.addEventListener('change', function () {
+      S.seil = seilAn.checked; save();
+      if (!S.seil) seilNormal();
+      seilHalten();
+      seilMeld.style.color = S.seil ? '#86efac' : '#e2e8f0';
+      seilMeld.textContent = S.seil ? 'Seil an: unbegrenzte Reichweite, Rückfahrt in unter einer Sekunde.' : 'Seil wieder normal.';
+      render();
+    });
+    panel.appendChild(section('seil', 'Seil zum Lander: unbegrenzt & blitzschnell', [
+      el('label', { class: 'tg' }, [seilAn, el('span', { text: 'Seil reicht über den ganzen Asteroiden (kein „Tether: außerhalb der Reichweite“ mehr) und zieht dich in unter einer Sekunde zurück statt in 30 Sekunden' })]),
+      el('div', { class: 'row' }, [
+        el('button', { text: 'SOFORT ZUM LANDER', onclick: function () {
+          var r = sofortLander();
+          seilMeld.style.color = r.ok ? '#86efac' : '#fca5a5';
+          seilMeld.textContent = r.text;
+        } }),
+        el('button', { text: 'Lage', onclick: function () { seilMeld.style.color = '#e2e8f0'; seilMeld.textContent = seilLage(); } })
+      ]),
+      seilMeld,
+      el('div', { class: 'sub', text: '„SOFORT ZUM LANDER“ setzt dich direkt vor den Lander – aus jeder Entfernung und in jeder Lage, ohne Wegsuche. Das normale Seil zieht dich durch den Asteroiden und braucht dafür einen freien Weg; wenn es „kein Weg durch“ meldet, nimm den Sofort-Knopf.' })
     ]));
 
     // ---- Erz in einem Treffer ----
@@ -1335,6 +1396,7 @@
     try { globalThis.__naStumm = !!S.stumm; } catch (e) {}
     if (!g || !g.state) { if (basis) sprayTurbo(false); return; }
     if (S.erzAuto) erzaHook();
+    if (S.seil) seilHalten();
     if (S.sprayTurbo || basis) sprayTurbo(!!S.sprayTurbo);
     if (istGast()) lokalPatch();
     if (S.walletAll) kasseAlle();
@@ -1478,6 +1540,7 @@
       render();
       uiAnwenden();
       if (S.erzAuto) erzaHook();
+      if (S.seil) seilHalten();
     }
   }
   // ---- Tastenkuerzel (gehen auch, wenn im Hintergrund eine Spielschicht ueber dem Panel liegt) ----
@@ -1491,10 +1554,11 @@
   }
   window.addEventListener('keydown', function (e) {
     var c = e.code || e.key;
-    if (c !== 'F9' && c !== 'F10' && c !== 'F8' && c !== 'F4') return;
+    if (c !== 'F9' && c !== 'F10' && c !== 'F8' && c !== 'F4' && c !== 'F7') return;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.repeat) return;
+    if (c === 'F7') { var rl = sofortLander(); toast(rl.text, rl.ok); return; }   // sofort zum Lander
     if (!panel || panel.hidden) toggle();
     if (c === 'F4') hotkey('alles');
     else if (c === 'F9') hotkey('tag10');
