@@ -266,3 +266,18 @@ dahinter bjustincobb Tag 6.
 - Hinweis: raw.githubusercontent lieferte fuer den Zwischen-Commit 1a3b3cb kurz ein 404
   (Negativ-Cache, weil die URL vor dem Push abgerufen wurde) - darum zeigt die URL auf 09f8d19.
 - Live noch nicht getestet (Spiel lief beim Einspielen; Master beendet und startet selbst).
+
+## 1.5.32 - Umlaute repariert (Schrift)
+
+- Ursache: `index.html` beginnt mit `<!doctype html><html lang="ru"><head>`; das
+  `<meta charset="utf-8">` steht erst HINTER dem eingebauten Cheat-Block. Ein
+  `<meta charset>` zaehlt nur in den ersten 1024 Byte -> der Parser startet mit
+  Windows-1252. Unsere UTF-8-Bytes (`e2 80 93` = Gedankenstrich, `c3 bc` = ü)
+  kamen darum als „Laderaum â€“ nie wieder â€žvollâ€œ“ an.
+- Fix: `bauen.py` hat jetzt `ascii_sicher()` - jedes Zeichen > 127 wird zu
+  `\uXXXX` (z. B. `\u00fc`). Der Block in `index.html` ist damit reines ASCII, die
+  Kodierung der Seite ist egal, im Spiel steht wieder „Größe“, „Laderaum“, „m³“.
+  Geprueft mit `na_ascii_check.js`: Block 105207 Zeichen, davon **0** Zeichen > 127.
+- Patch 113531 Bytes, sha256 d83eb951..., app.asar 649380499 Bytes,
+  Katalog-Commit cb53975 (raw-URL mit Bytes + SHA geprueft), Manager-Zustand 1.5.32.
+- Sichtbar wird es erst nach einem Neustart des Spiels (die asar wird beim Start gelesen).
