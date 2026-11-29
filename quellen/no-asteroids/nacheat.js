@@ -205,6 +205,7 @@
     '#nacheat input[type=number]{width:92px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:6px;padding:3px 6px;font:inherit}' +
     '#nacheat input[type=range]{flex:1.3}#nacheat .pct{width:58px;text-align:right;font-variant-numeric:tabular-nums}' +
     '#nacheat .lv{width:62px;text-align:center;font-variant-numeric:tabular-nums}#nacheat label.tg{display:flex;gap:6px;align-items:center;margin:4px 0;cursor:pointer}' +
+    '#nacheat input[type=text]{width:120px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:6px;padding:3px 6px;font:inherit}' +
     '#nacheat .warn{background:#7f1d1d;padding:8px;border-radius:8px;margin:6px 0}#nacheat .ok{color:#86efac}';
   var panel = null;
   var NA_MELD = '', NA_MELD_GUT = true; // letzte Meldung ueberlebt das Neuzeichnen
@@ -548,6 +549,35 @@
       el('div', { class: 'sub', text: used ? 'In dieser Sitzung wurde gecheatet.' : 'Noch nicht gecheatet in dieser Sitzung.' })
     ]));
 
+    // ---- Koop: Sitzungen & Passwoerter ----
+    var pwAutoOn = el('input', { type: 'checkbox' }); pwAutoOn.checked = S.pwAuto !== false;
+    pwAutoOn.addEventListener('change', function () { S.pwAuto = pwAutoOn.checked; save(); render(); });
+    var pwMeld = el('div', { class: 'sub', text: '' });
+    var neuCode = el('input', { type: 'text', placeholder: 'Sitzungscode' });
+    var neuPw = el('input', { type: 'text', placeholder: 'Passwort' });
+    var pwRows = Object.keys(S.pw || {}).map(function (code) {
+      return el('div', { class: 'row' }, [
+        el('span', { class: 'nm', text: code }),
+        el('span', { class: 'pct', text: '••••' }),
+        el('button', { text: 'Zeigen', onclick: function () { pwMeld.style.color = '#e2e8f0'; pwMeld.textContent = 'Passwort für ' + code + ': ' + S.pw[code]; } }),
+        el('button', { class: 'red', text: 'Löschen', onclick: function () { delete S.pw[code]; save(); render(); } })
+      ]);
+    });
+    panel.appendChild(section('koop', 'Koop: Sitzungen & Passwörter', [
+      el('label', { class: 'tg' }, [pwAutoOn, el('span', { text: 'Passwort automatisch eintragen und beim Beitreten merken' })]),
+      el('div', { class: 'row' }, [
+        el('span', { class: 'nm', text: 'Passwort merken:' }), neuCode, neuPw,
+        el('button', { text: 'Merken', onclick: function () {
+          var c = String(neuCode.value || '').trim(), p = String(neuPw.value || '');
+          if (!c || !p) { pwMeld.style.color = '#fca5a5'; pwMeld.textContent = 'Bitte Sitzungscode und Passwort eintragen.'; return; }
+          if (!S.pw) S.pw = {};
+          S.pw[c] = p; save(); render();
+          pwMeld.style.color = '#86efac'; pwMeld.textContent = 'Passwort für ' + c + ' gemerkt.';
+        } })
+      ]),
+      pwMeld
+    ].concat(pwRows.length ? pwRows : [el('div', { class: 'sub', text: 'Noch kein Passwort gemerkt. Sobald du einer Passwort-Sitzung beitrittst, wird es automatisch gemerkt (Feld verlassen oder auf Beitreten klicken).' }), el('div', { class: 'sub', text: 'Gespeichert wird nur auf diesem PC (localStorage des Spiels), für andere unsichtbar.' })])));
+
     // ---- Tag & Rangliste ----
     var dayIn = el('input', { type: 'number', min: '1', max: '9999', step: '1', value: String(st.day) });
     var lageOut = el('div', { class: 'sub', text: '' });
@@ -794,6 +824,45 @@
     used = true;
   }
   (function schleife() { try { luftHalten(); laderaumHalten(); } catch (e) {} requestAnimationFrame(schleife); })();
+
+  // ---- Koop: Passwoerter merken und automatisch eintragen ----
+  // Das Spiel zeigt beim Beitritt ein Feld #coop-pass mit data-code="<Sitzungscode>".
+  // Wir merken uns das Passwort je Sitzungscode (nur auf diesem PC) und tragen es wieder ein.
+  function pwMerken(f) {
+    try {
+      var code = f && f.dataset && f.dataset.code, v = f && String(f.value || '');
+      if (!code || !v) return;
+      if (!S.pw) S.pw = {};
+      if (S.pw[code] !== v) { S.pw[code] = v; save(); }
+    } catch (e) {}
+  }
+  function pwAuto() {
+    try {
+      if (S.pwAuto === false) return;
+      var f = document.getElementById('coop-pass');
+      if (!f) return;
+      var code = f.dataset && f.dataset.code;
+      if (!code) return;
+      if (f.dataset.naPw !== '1') {
+        f.dataset.naPw = '1';
+        f.addEventListener('blur', function () { pwMerken(f); });
+        f.addEventListener('change', function () { pwMerken(f); });
+      }
+      var pw = S.pw && S.pw[code];
+      if (!f.value && pw) {
+        f.value = pw;
+        try { f.dispatchEvent(new Event('input', { bubbles: true })); } catch (e1) {}
+        try { f.dispatchEvent(new Event('change', { bubbles: true })); } catch (e2) {}
+      }
+    } catch (e) {}
+  }
+  setInterval(pwAuto, 700);
+  document.addEventListener('click', function (e) {
+    try {
+      var t = e.target;
+      if (t && t.closest && t.closest('.coop-go')) pwMerken(document.getElementById('coop-pass'));
+    } catch (e2) {}
+  }, true);
 
   // ---- laufende Arbeit: Geld halten, Erfolge sperren ----
   var lastTick = 0;

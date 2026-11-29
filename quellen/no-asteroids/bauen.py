@@ -118,6 +118,12 @@ spec = {
                  # hinter dem Block-Pfeil und das Spiel bricht mit "Unexpected token '?'" ab.
                  'suche': r'([\w$]+)=e=>([\w$]+)\.find\(([\w$]+)=>([\w$]+)\.id===e\)((?:\?\?[\w$.]+(?:\[[^\]]*\])?)?)',
                  'ersatz': r'$1=e=>{let _d=$2.find($3=>$4.id===e)$5;return globalThis.__naTool?globalThis.__naTool(_d):_d}'},
+                # 1.5.21: Wartezeiten nach "Sitzung geschlossen" (2 Min) und "Sitzung voll" (30 s)
+                # aufheben - damit man nach "Host ist gegangen" sofort neu beitreten kann.
+                # Die Sperre nach einem Kick (kicked) bleibt absichtlich bestehen.
+                {'name': 'Koop-Wartezeiten', 'regex': True, 'pflicht': False,
+                 'suche': r'closed:12e4,full:3e4',
+                 'ersatz': 'closed:0,full:0'},
             ],
         },
     ],
