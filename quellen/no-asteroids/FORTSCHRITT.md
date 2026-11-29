@@ -132,3 +132,16 @@ dahinter bjustincobb Tag 6.
 - Diagnosezeile im Menü zeigt jetzt Schreibrecht, Konto und Board-Funktionen (`steamLage()`).
 - Installiert (591.918.950 Bytes), `node --check` OK. Katalog 1.5.25 (73.302 Bytes,
   sha256 c08b8d8c…, Commit 0b254cc), Zustand 1.5.25, gepusht.
+
+## 1.5.26 – Panel lesbar und ruhig
+- Umlaute sahen "wie a mit Welle" aus: die Spiel-Schrift kennt ä ö ü ß nicht, der Browser nahm eine
+  Ersatzschrift. Fix: `#nacheat,#nacheat *{font-family:"Segoe UI",system-ui,…!important}`.
+- Werte/Knöpfe sprangen: `setInterval(render, 1500)` hat das ganze Panel neu gebaut. Entfernt.
+  Panel zeichnet nur noch bei Aktionen und beim Öffnen neu.
+- Diagnosezeile: kein `setTimeout`-Nachladen mehr, einzeilig, feste Höhe (`.diag`), Steam-Anteil
+  gekürzt ("Steam schreiben: erlaubt, Konto …").
+- Installiert (599.077.804 Bytes), `node --check` OK. Katalog 1.5.26 (73.607 Bytes,
+  sha256 291bb05a…, Commit 2040d45), Zustand 1.5.26, gepusht.
+- Wichtige Grenze: dass sich die **anderen gegenseitig** nicht hören, lässt sich vom eigenen Client
+  aus nicht steuern (Sprachdaten laufen direkt über Steam zwischen den Spielern). Lokal möglich:
+  selbst stumm (`S.stumm`) und alle anderen stumm (`setMuted` für jeden Sprecher).
