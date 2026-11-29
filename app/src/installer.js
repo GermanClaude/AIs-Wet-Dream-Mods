@@ -208,14 +208,13 @@ class Installer {
     // uns: nicht löschen und auch kein (veraltetes) Original zurücklegen.
     // Ausnahme: steckt unsere Marke noch in der Datei, ist es weiterhin unser Patch (nur der Fingerabdruck
     // wurde z. B. durch ein erneutes Patchen ungültig) – dann wird das Backup ganz normal zurückgelegt.
-    const istFremd = (p) => {
-      const n = path.resolve(p).toLowerCase();
-      return (eintrag.gepatcht || []).some((g) => {
-        if (path.resolve(g.pfad).toLowerCase() !== n) return false;
-        if (asarpatch.fingerabdruck(g.pfad) === g.fp) return false;
-        return !asarpatch.enthaeltMarker(g.pfad, g.marker);
-      });
-    };
+    // Wichtig: einmal VOR dem Löschen bestimmen. Danach fehlt die Datei und würde
+    // fälschlich als „fremd“ gelten – dann bliebe das Original-Backup verloren.
+    const fremd = new Set((eintrag.gepatcht || []).filter((g) => {
+      if (asarpatch.fingerabdruck(g.pfad) === g.fp) return false;
+      return !asarpatch.enthaeltMarker(g.pfad, g.marker);
+    }).map((g) => path.resolve(g.pfad).toLowerCase()));
+    const istFremd = (p) => fremd.has(path.resolve(p).toLowerCase());
     for (const d of eintrag.dateien || []) { if (istFremd(d)) continue; try { fs.rmSync(d, { force: true }); } catch (e) { probleme.push(e.message); } }
     for (const b of eintrag.backups || []) {
       if (istFremd(b.pfad)) { try { fs.rmSync(b.backup, { force: true }); } catch { /* egal */ } continue; }
