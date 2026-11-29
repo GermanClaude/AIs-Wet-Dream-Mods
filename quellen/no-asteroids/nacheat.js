@@ -1,4 +1,7 @@
 /* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
+   1.5.18: Werkzeug-Reichweite, Radius und Wucht einstellbar (Laser/Plasma reichen
+   ueber die ganze Karte, ein Schlag raeumt riesige Brocken weg) + Sammelknopf
+   "Hacker-Modus" fuer den Koop. Als Host gilt der Abbau fuer alle in der Lobby.
    1.5.17: Neue Sektion "Laderaum": unbegrenzter Rucksack (Laderaum im Lander) und
    unbegrenzter Schiffsladeraum - Groesse einstellbar, gilt fuer jeden neuen Run.
    1.5.14: F9 setzt Tag 5 + Sieg (Platz 1, deutlich unauffaelliger).
@@ -30,7 +33,7 @@
   globalThis.__naCheatLoaded = true;
 
   var KEY = 'na-cheat-v1';
-  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, luft: false, laderaum: false, laderaumGroesse: 1000000, free: false, inf: false, infAmount: 100000000, blockAch: true, lokal: true, walletAll: false };
+  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, luft: false, laderaum: false, laderaumGroesse: 1000000, reichweite: false, reichFaktor: 100, radiusFaktor: 4, wuchtFaktor: 5, free: false, inf: false, infAmount: 100000000, blockAch: true, lokal: true, walletAll: false };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
@@ -84,7 +87,7 @@
     });
   }
   function anyCheatOn() {
-    if (S.free || S.inf || S.sprayTurbo || S.luft || S.laderaum) return true;
+    if (S.free || S.inf || S.sprayTurbo || S.luft || S.laderaum || S.reichweite) return true;
     for (var k in S.pct) if (S.pct[k]) return true;
     for (var dn in S.drohnen) if (S.drohnen[dn] > 0) return true;
     for (var b in S.blast) if (S.blast[b] && (S.blast[b].r > 1 || S.blast[b].p > 1)) return true;
@@ -111,6 +114,24 @@
     var n = Math.floor(Number(S.drohnen[kind]) || 0);
     if (n <= 0 || !active()) return normal;
     return Math.min(MAX_DROHNEN, n);
+  };
+  // Werkzeug: Reichweite, Radius (Lochgroesse) und Wucht (welche Haerte bricht) skalieren.
+  // Der Haken sitzt auf dem Werkzeug-Lookup im Spiel - jede Abfrage laeuft darueber,
+  // also wirkt es ueberall (Zielen, Strahl, Trefferpunkt, Schlag, Koop-Pruefung).
+  var TOOL_ORIG = {};
+  globalThis.__naTool = function (d) {
+    if (!d || typeof d.id !== 'string') return d;
+    var o = TOOL_ORIG[d.id];
+    if (!o) { o = TOOL_ORIG[d.id] = { reach: d.reach, radius: d.radius, power: d.power }; }
+    var an = !!S.reichweite && active();
+    var rf = an ? Math.max(1, Math.min(1000, Math.round(Number(S.reichFaktor) || 1))) : 1;
+    var af = an ? Math.max(1, Math.min(20, Math.round(Number(S.radiusFaktor) || 1))) : 1;
+    var wf = an ? Math.max(1, Math.min(50, Math.round(Number(S.wuchtFaktor) || 1))) : 1;
+    if (typeof o.reach === 'number') d.reach = o.reach * rf;
+    if (typeof o.radius === 'number') d.radius = o.radius * af;
+    if (typeof o.power === 'number') d.power = o.power * wf;
+    if (an) used = true;
+    return d;
   };
   globalThis.__naFree = function (g) {
     if (!S.free) return false;
@@ -300,6 +321,71 @@
       el('div', { class: 'sub', text: r0
         ? 'Gilt sofort: Lander ' + fmt(r0.cargoCap) + ' m³ · Schiff ' + fmt(r0.holdCap) + ' m³. Steht auch im HUD als „x / Groesse“ – voll wird es praktisch nie.'
         : 'Gilt ab dem nächsten Run (also sobald du auf dem Asteroiden bist). Der Schiffsladeraum bleibt aus, wenn du ihn im Spiel noch nicht freigeschaltet hast.' })
+    ]));
+
+    // Werkzeug: Reichweite, Radius, Wucht
+    var rw = el('input', { type: 'checkbox' }); rw.checked = !!S.reichweite;
+    rw.addEventListener('change', function () { S.reichweite = rw.checked; if (S.reichweite) used = true; save(); apply(true); render(); });
+    function zahlFeld(wert, min, max, titel) {
+      var i = el('input', { type: 'number', min: String(min), max: String(max), step: '1', value: String(wert), title: titel });
+      return i;
+    }
+    var rwF = zahlFeld(S.reichFaktor || 100, 1, 1000, 'Reichweite ×');
+    var rdF = zahlFeld(S.radiusFaktor || 4, 1, 20, 'Radius ×');
+    var wcF = zahlFeld(S.wuchtFaktor || 5, 1, 50, 'Wucht ×');
+    function rwNeu() {
+      S.reichFaktor = Math.max(1, Math.min(1000, Math.round(Number(rwF.value) || 1)));
+      S.radiusFaktor = Math.max(1, Math.min(20, Math.round(Number(rdF.value) || 1)));
+      S.wuchtFaktor = Math.max(1, Math.min(50, Math.round(Number(wcF.value) || 1)));
+      rwF.value = String(S.reichFaktor); rdF.value = String(S.radiusFaktor); wcF.value = String(S.wuchtFaktor);
+      save(); apply(true); render();
+    }
+    rwF.addEventListener('change', rwNeu); rdF.addEventListener('change', rwNeu); wcF.addEventListener('change', rwNeu);
+    var ladW = get(function () { return game().stats; });
+    panel.appendChild(section('werkzeug', 'Werkzeug & Laser: Reichweite, Radius, Wucht', [
+      el('label', { class: 'tg' }, [rw, el('span', { text: 'Riesen-Reichweite: Laser & Plasma treffen über die ganze Karte, ein Schlag geht bis ans andere Ende' })]),
+      el('div', { class: 'row' }, [el('span', { class: 'nm', text: 'Reichweite ×' }), rwF, el('span', { class: 'nm', text: 'Radius ×' }), rdF, el('span', { class: 'nm', text: 'Wucht ×' }), wcF]),
+      el('div', { class: 'row' }, [
+        el('button', { text: 'Laser über die ganze Karte', onclick: function () {
+          S.reichweite = true; S.reichFaktor = 1000; S.radiusFaktor = 8; S.wuchtFaktor = 10;
+          used = true; save(); apply(true); render();
+          toast('Reichweite ×1000: der Strahl geht jetzt quer über den ganzen Asteroiden.', true);
+        } }),
+        el('button', { text: 'Sanft (×100)', onclick: function () {
+          S.reichweite = true; S.reichFaktor = 100; S.radiusFaktor = 3; S.wuchtFaktor = 4;
+          used = true; save(); apply(true); render();
+        } }),
+        el('button', { class: 'red', text: 'Alles normal', onclick: function () {
+          S.reichweite = false; save(); apply(true); render();
+        } })
+      ]),
+      el('div', { class: 'sub', text: 'Reichweite: ×1000 heißt Laser (14 m) trifft auf 14.000 m, Plasma (18 m) auf 18.000 m – praktisch überall. Radius: wie groß das Loch je Schlag wird. Wucht: wie hartes Gestein noch bricht. Beim Umschalten einmal kurz warten, die Werte greifen mit dem nächsten Werkzeugwechsel sofort.' + (ladW && typeof ladW.reach === 'number' ? ' Aktuell: Reichweite ' + Math.round(ladW.reach) + ' m.' : '') })
+    ]));
+
+    // Hacker-Modus (Koop)
+    panel.appendChild(section('hacker', 'Hacker-Modus (Koop)', [
+      el('div', { class: 'sub', text: 'Ein Knopf für den Rundum-Effekt. Als Host sehen und spüren das alle in deiner Lobby: der Laser reicht quer über den Asteroiden, Drohnen im Schwarm, Geschütze mit riesigem Radius, Kasse bleibt voll. Als Gast wirkt es nur bei dir.' }),
+      el('div', { class: 'row' }, [
+        el('button', { text: 'Hacker-Modus AN', onclick: function () {
+          S.reichweite = true; S.reichFaktor = 500; S.radiusFaktor = 6; S.wuchtFaktor = 10;
+          S.laderaum = true; S.luft = true; S.inf = true;
+          Object.keys(get(function () { return api().drones(); }) || {}).forEach(function (k) { S.drohnen[k] = 25; });
+          Object.keys(get(function () { return api().modules(); }) || {}).forEach(function (k) {
+            var d = get(function () { return api().modules()[k]; });
+            if (d && (d.kind === 'gun' || d.kind === 'strike')) S.blast[d.id] = { r: 20, p: 20 };
+          });
+          used = true; save(); apply(true);
+          get(function () { if (S.inf) { game().state.credits = S.infAmount; } });
+          render();
+          toast('Hacker-Modus an: Laser quer über den Asteroiden, Drohnen im Schwarm, dicke Geschütze, Kasse voll.', true);
+        } }),
+        el('button', { class: 'red', text: 'Hacker-Modus AUS', onclick: function () {
+          S.reichweite = false; S.laderaum = false; S.luft = false; S.inf = false;
+          S.drohnen = {}; S.blast = {};
+          save(); apply(true); render();
+          toast('Hacker-Modus aus – alles wieder normal.', true);
+        } })
+      ])
     ]));
 
     // Metallpreise

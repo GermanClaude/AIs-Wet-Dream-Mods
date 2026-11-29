@@ -61,6 +61,9 @@ ALT_HAKEN = [
     {'name': 'Alter Haken Erzpreise', 'regex': True, 'alle': True, 'pflicht': False,
      'suche': r'\*\(globalThis\.__naMul\?globalThis\.__naMul\(t\):1\)',
      'ersatz': ''},
+    {'name': 'Alter Haken Werkzeug', 'regex': True, 'alle': True, 'pflicht': False,
+     'suche': r'([\w$]+)=e=>\{let _d=([\w$]+)\.find\(([\w$]+)=>([\w$]+)\.id===e\);return globalThis\.__naTool\?globalThis\.__naTool\(_d\):_d\}',
+     'ersatz': r'$1=e=>$2.find($3=>$4.id===e)'},
 ]
 
 spec = {
@@ -106,6 +109,11 @@ spec = {
                 {'name': 'Erzpreise', 'regex': True, 'pflicht': True,
                  'suche': r'function ([\w$]+)\(e,t\)\{return Math\.round\(([\w$]+)\[t\]\*([\w$]+)\(e,t\)\)\}',
                  'ersatz': 'function $1(e,t){return Math.round($2[t]*$3(e,t)*(globalThis.__naMul?globalThis.__naMul(t):1))}'},
+                # 1.5.18: Werkzeug-Lookup haengt sich ein - damit lassen sich Reichweite,
+                # Radius und Wucht jedes Werkzeugs (auch Laser/Plasma) zur Laufzeit aendern.
+                {'name': 'Werkzeug-Reichweite', 'regex': True, 'pflicht': True,
+                 'suche': r'([\w$]+)=e=>([\w$]+)\.find\(([\w$]+)=>([\w$]+)\.id===e\)',
+                 'ersatz': r'$1=e=>{let _d=$2.find($3=>$4.id===e);return globalThis.__naTool?globalThis.__naTool(_d):_d}'},
             ],
         },
     ],
