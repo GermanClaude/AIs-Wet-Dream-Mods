@@ -1,5 +1,14 @@
 # No Asteroids – Cheat-Mod (Stand)
 
+## 1.5.17 – Unbegrenzter Laderaum
+- Neue Sektion „Laderaum (Rucksack & Schiff)“: Haken + Größe je Behälter (Standard 1.000.000 m³).
+- Umsetzung: das Run-Objekt hat `cargoCap` (Lander/Rucksack) und `holdCap` (Schiffsladeraum).
+  `laderaumHalten()` läuft in der requestAnimationFrame-Schleife, merkt sich die Originalwerte und
+  zieht beide Caps jeden Frame nach (das Spiel legt pro Run ein neues Run-Objekt an).
+  Abschalten stellt die alten Werte des laufenden Runs wieder her.
+- Schiffsladeraum wird nur vergrößert, wenn `holdCap > 0` (im Spiel freigeschaltet).
+- HUD zeigt weiter „x / Größe“; `cargoFull`/`oreFull` werden dadurch praktisch nie true.
+
 ## 1.5.16 – Abschlusstag landet wirklich in der Rangliste
 Warum es vorher nicht ging:
 - Der Knopf lief nur über `testWin()` → `finish(wc(leftVol))`. Geschrieben wird aber nur, wenn
