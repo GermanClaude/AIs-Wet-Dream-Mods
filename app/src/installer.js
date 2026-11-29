@@ -188,7 +188,7 @@ class Installer {
         }
         if (op.kopie) fs.copyFileSync(op.kopie, op.ziel); else fs.writeFileSync(op.ziel, op.daten());
         eintrag.dateien.push(op.ziel);
-        if (op.patch) eintrag.gepatcht.push({ pfad: op.ziel, fp: asarpatch.fingerabdruck(op.ziel) });
+        if (op.patch) eintrag.gepatcht.push({ pfad: op.ziel, fp: asarpatch.fingerabdruck(op.ziel), marker: op.marker || null });
         if (op.starter) eintrag.starter.push(op.ziel);
         if (op.einmal) { eintrag.starter.push(op.ziel); zuStarten.push({ mod: mod.id, pfad: op.ziel, name: path.basename(op.ziel) }); }
       }
@@ -206,8 +206,16 @@ class Installer {
     const probleme = [];
     // Gepatchte Spieldateien, die inzwischen ersetzt wurden (z. B. Spiel-Update über Steam), gehören nicht mehr
     // uns: nicht löschen und auch kein (veraltetes) Original zurücklegen.
-    const fremd = new Set((eintrag.gepatcht || []).filter((g) => asarpatch.fingerabdruck(g.pfad) !== g.fp).map((g) => path.resolve(g.pfad).toLowerCase()));
-    const istFremd = (p) => fremd.has(path.resolve(p).toLowerCase());
+    // Ausnahme: steckt unsere Marke noch in der Datei, ist es weiterhin unser Patch (nur der Fingerabdruck
+    // wurde z. B. durch ein erneutes Patchen ungültig) – dann wird das Backup ganz normal zurückgelegt.
+    const istFremd = (p) => {
+      const n = path.resolve(p).toLowerCase();
+      return (eintrag.gepatcht || []).some((g) => {
+        if (path.resolve(g.pfad).toLowerCase() !== n) return false;
+        if (asarpatch.fingerabdruck(g.pfad) === g.fp) return false;
+        return !asarpatch.enthaeltMarker(g.pfad, g.marker);
+      });
+    };
     for (const d of eintrag.dateien || []) { if (istFremd(d)) continue; try { fs.rmSync(d, { force: true }); } catch (e) { probleme.push(e.message); } }
     for (const b of eintrag.backups || []) {
       if (istFremd(b.pfad)) { try { fs.rmSync(b.backup, { force: true }); } catch { /* egal */ } continue; }

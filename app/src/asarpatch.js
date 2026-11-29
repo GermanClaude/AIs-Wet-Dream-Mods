@@ -170,7 +170,7 @@ async function bereiteVor({ specDatei, spielPfad, tmpOrdner, sichererPfad }) {
   const ops = [];
   const neueAsar = path.join(tmpOrdner, 'app.asar');
   await schreibeAsar(asar, a, geaendert, neueAsar);
-  ops.push({ ziel: asar, kopie: neueAsar, patch: true });
+  ops.push({ ziel: asar, kopie: neueAsar, patch: true, marker: spec.marker || null });
 
   if (spec.exe) {
     const exe = sichererPfad(spielPfad, spec.exe);
@@ -192,4 +192,30 @@ function fingerabdruck(pfad) {
   try { const s = fs.statSync(pfad); return `${s.size}:${Math.floor(s.mtimeMs)}`; } catch { return null; }
 }
 
-module.exports = { bereiteVor, fingerabdruck, leseAsarKopf, knoten, leseEintrag, leseFuses, fs };
+// Steckt unsere Marke (z. B. „NA-CHEAT“) noch in der Datei? Dann ist sie unser Patch – auch wenn der
+// Fingerabdruck nicht mehr passt (z. B. weil danach nochmals gepatcht wurde). Datei wird stückweise gelesen.
+function enthaeltMarker(pfad, marker) {
+  if (!marker) return false;
+  const suche = Buffer.from(String(marker), 'ascii');
+  if (!suche.length) return false;
+  try {
+    const fd = fs.openSync(pfad, 'r');
+    try {
+      const groesse = fs.fstatSync(fd).size;
+      const puffer = Buffer.alloc(BLOCK);
+      let rest = Buffer.alloc(0);
+      let pos = 0;
+      while (pos < groesse) {
+        const n = fs.readSync(fd, puffer, 0, puffer.length, pos);
+        if (!n) break;
+        pos += n;
+        const teil = Buffer.concat([rest, puffer.subarray(0, n)]);
+        if (teil.indexOf(suche) >= 0) return true;
+        rest = teil.subarray(Math.max(0, teil.length - suche.length + 1));
+      }
+      return false;
+    } finally { fs.closeSync(fd); }
+  } catch { return false; }
+}
+
+module.exports = { bereiteVor, fingerabdruck, enthaeltMarker, leseAsarKopf, knoten, leseEintrag, leseFuses, fs };
