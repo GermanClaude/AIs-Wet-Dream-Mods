@@ -37,6 +37,11 @@
   // gegen dessen Geld gebucht. Hier haengen wir uns davor: bei aktivem Cheat und
   // Gast-Rolle laeuft der echte (lokale) Befehl direkt - auf deinem Spielstand.
   var lokalW = {}; // gemerkte Original-Methoden des Spielobjekts
+  // Kaeufe: immer lokal (dein Geld, die Kasse der anderen bleibt voll)
+  var KAUF = { buyTool: 1, buyToolUp: 1, buyCharges: 1, buyChargeKit: 1, buyGear: 1, buyChargeUp: 1, buyGunUp: 1, buyDrone: 1, buyDroneUp: 1, buySupply: 1, buySkill: 1, openSlot: 1, buyModule: 1 };
+  // Verkaeufe: gehen an den Host, damit die gemeinsame Kasse waechst - nur wenn der Host
+  // dich ohnehin nicht lassen wuerde, laufen sie bei dir (dann bekommt die Crew nichts).
+  var VERKAUF = { sell: 1, sellAll: 1, sellTool: 1, sellModule: 1 };
   function lokalPatch() {
     var g = game(), cmd = g && g.coop && g.coop.commands;
     if (!cmd || !cmd.defs || !cmd.real || typeof cmd.real.get !== 'function') return;
@@ -48,7 +53,15 @@
       lokalW[n] = orig;
       g[n] = function () {
         if (S.lokal !== false && anyCheatOn() && istGast()) {
-          try { used = true; return echt.apply(g, arguments); } catch (e) { try { console.warn('[nacheat] lokal:', n, e); } catch (e2) {} }
+          var beiMir = !!KAUF[n];
+          if (VERKAUF[n]) {
+            // Verkauf lieber an die gemeinsame Kasse - ausser der Host laesst mich nicht
+            var c2 = g.coop && g.coop.commands;
+            beiMir = !!(c2 && c2.maySpend === false);
+          }
+          if (beiMir) {
+            try { used = true; return echt.apply(g, arguments); } catch (e) { try { console.warn('[nacheat] lokal:', n, e); } catch (e2) {} }
+          }
         }
         return lokalW[n].apply(g, arguments);
       };
@@ -206,7 +219,7 @@
       (function () {
         var lk = el('input', { type: 'checkbox' }); lk.checked = S.lokal !== false;
         lk.addEventListener('change', function () { S.lokal = lk.checked; save(); render(); });
-        return el('label', { class: 'tg' }, [lk, el('span', { text: 'Koop: als Gast selbst kaufen und verkaufen (läuft auf deinem Spielstand, die gemeinsame Kasse der anderen bleibt unberührt - Host-Kasse wird nicht belastet)' })]);
+        return el('label', { class: 'tg' }, [lk, el('span', { text: 'Koop als Gast: Käufe laufen bei mir (mit meinem Geld), Verkäufe gehen weiter an die gemeinsame Kasse – nur wenn der Host mich ohnehin nicht lässt, bleibt auch der Verkauf bei mir' })]);
       })(),
       (function () {
         var wa = el('input', { type: 'checkbox' }); wa.checked = !!S.walletAll;
