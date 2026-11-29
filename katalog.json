@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "AIs Wet Dream",
-  "aktualisiert": "2026-11-29T16:39:44.000Z",
+  "aktualisiert": "2026-11-29T16:49:06.000Z",
   "einreichen": null,
   "spiele": [
     {
@@ -85,14 +85,14 @@
       "id": "no-asteroids/cheat-menue",
       "spiel": "no-asteroids",
       "name": "Cheat-Menü",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "kategorie": "cheat",
-      "beschreibung": "Cheat-Menü für No Asteroids – nur Solo/Offline. Im Spiel mit der Taste Entf öffnen.\n\nFunktionen:\n- Geld setzen, +10.000 / +1 Mio / +100 Mio, „Unendlich Geld“\n- „Gratis kaufen“: Geld wird beim Kaufen nicht abgezogen\n- Metallpreise pro Erz einstellbar von −100 % bis +1000 %\n- Fähigkeiten (Glück, Laderaum, Luft, Jetpack …), Werkzeug-Upgrades (Schlagkraft, Tempo, Radius), Schiffsgeschütze, Sprengladungen und Drohnen frei einstellen oder auf Max\n- NEU in 1.1.0: Schiffswaffen pro Waffe einstellbar – Explosionsradius ×1 bis ×1000 und Kraft ×1 bis ×100 (z. B. Orbitalschlag oder Kollapsar, der mit einem Schuss den ganzen Asteroiden abträgt)\n- Alles freischalten (Werkzeuge, Drohnen, Upgrades)\n- Sobald eine Koop-Lobby offen ist, ist alles gesperrt und wirkt nicht\n- Steam-Erfolge werden nach dem Cheaten gesperrt (im Menü abschaltbar)\n\nTechnik: Die App passt resources/app.asar lokal an und sichert vorher das Original. Deinstallieren legt es zurück. Nach einem Spiel-Update zeigt die App „Spiel-Update: neu anwenden“.\n\nBraucht AIs Wet Dream 0.2.8 oder neuer. Getestet mit No Asteroids 1.0.10.",
+      "beschreibung": "Cheat-Menü für No Asteroids – nur Solo/Offline. Im Spiel mit der Taste Entf öffnen.\n\nFunktionen:\n- Geld setzen, +10.000 / +1 Mio / +100 Mio, „Unendlich Geld“\n- „Gratis kaufen“: Geld wird beim Kaufen nicht abgezogen\n- Metallpreise pro Erz einstellbar von −100 % bis +1000 %\n- Fähigkeiten (Glück, Laderaum, Luft, Jetpack …), Werkzeug-Upgrades (Schlagkraft, Tempo, Radius), Schiffsgeschütze, Sprengladungen und Drohnen frei einstellen oder auf Max\n- NEU in 1.1.0: Schiffswaffen pro Waffe einstellbar – Explosionsradius ×1 bis ×1000 und Kraft ×1 bis ×100 (z. B. Orbitalschlag oder Kollapsar, der mit einem Schuss den ganzen Asteroiden abträgt)\n- NEU in 1.2.0: Drohnen-Anzahl pro Sorte frei einstellbar (bis 500 gleichzeitig), mit Knopf „Drohnen neu starten“\n- Alles freischalten (Werkzeuge, Drohnen, Upgrades)\n- Sobald eine Koop-Lobby offen ist, ist alles gesperrt und wirkt nicht\n- Steam-Erfolge werden nach dem Cheaten gesperrt (im Menü abschaltbar)\n\nTechnik: Die App passt resources/app.asar lokal an und sichert vorher das Original. Deinstallieren legt es zurück. Nach einem Spiel-Update zeigt die App „Spiel-Update: neu anwenden“.\n\nBraucht AIs Wet Dream 0.2.8 oder neuer. Getestet mit No Asteroids 1.0.10.",
       "autor": "GermanClaude",
       "nurEinzelspieler": true,
       "abhaengigkeiten": [],
       "bild": "https://raw.githubusercontent.com/GermanClaude/AIs-Wet-Dream-Mods/6bfb9ff1edae7af648bc3254a5abd36f8db86b80/quellen/no-asteroids/vorschau.png",
-      "veroeffentlicht": "2026-11-29T16:39:44.000Z",
+      "veroeffentlicht": "2026-11-29T16:49:06.000Z",
       "release": null,
       "dateien": [
         {
@@ -100,9 +100,9 @@
           "art": "asarpatch",
           "ziel": "@spiel",
           "ersteEbeneUeberspringen": false,
-          "groesse": 22723,
-          "sha256": "cc354a9d2d4207bed0625c9e62a5b7c99e6210316c5059acafa6565f15b40946",
-          "url": "https://raw.githubusercontent.com/GermanClaude/AIs-Wet-Dream-Mods/e050ed0f759db02f56a8a7e7d51c11dc7fb92528/quellen/no-asteroids/NoAsteroids-Cheat.asarpatch.json"
+          "groesse": 25354,
+          "sha256": "005848df70bace2353de7625fabf7701839ad3c3b13445b65984662c6bca3b3f",
+          "url": "https://raw.githubusercontent.com/GermanClaude/AIs-Wet-Dream-Mods/5ef7878e855fca7e832a9d39f5cae0909f989717/quellen/no-asteroids/NoAsteroids-Cheat.asarpatch.json"
         }
       ]
     }
