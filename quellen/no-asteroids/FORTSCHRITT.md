@@ -1,5 +1,26 @@
 # No Asteroids – Cheat-Mod (Stand)
 
+## 1.5.18 – Werkzeug-Reichweite, Radius, Wucht + Hacker-Modus
+- Werkzeug-Definitionen im Spiel: `reach` (Reichweite), `radius` (Lochgröße), `power` (Wucht).
+  Werte u. a. pickaxe 4.5 / laser 14 / plasma 18 / slicer 40 / lance 60 / swarm 120.
+- Neuer Patcher-Haken: der Werkzeug-Lookup `Ra=e=>La.find(t=>t.id===e)??Fa[0]` wird zu
+  `Ra=e=>{let _d=La.find(t=>t.id===e);return globalThis.__naTool?globalThis.__naTool(_d):_d}??Fa[0]`.
+  Darüber laufen Zielen (`updateAim`), Strahl (`beam`), Trefferpunkt und Koop-Prüfung,
+  also wirkt eine Änderung überall. Alter Haken wird beim Update wieder entfernt (ALT_HAKEN).
+- `__naTool` in nacheat.js merkt sich die Originalwerte pro Werkzeug-ID und multipliziert
+  Reichweite/Radius/Wucht; Ausschalten stellt das Original wieder her.
+- Menü: Sektion „Werkzeug & Laser: Reichweite, Radius, Wucht“ (Knöpfe „Laser über die ganze
+  Karte“ = ×1000/Radius ×8/Wucht ×10, „Sanft (×100)“, „Alles normal“) und Sektion
+  „Hacker-Modus (Koop)“ (AN/AUS-Sammelknopf: Reichweite ×500, Radius ×6, Wucht ×10,
+  Laderaum, Luft, volle Kasse, alle Drohnen 25, Geschütze ×20).
+- Koop: als Host wird der Abbau an die Crew gebroadcastet (alle sehen die riesigen Krater);
+  als Gast wirkt es nur lokal und der Host kann weite Schläge ablehnen (Reichweiten-Prüfung).
+- Nach dem Build: `node na_patch_1512.js` → Gegenprobe „Version 1.5.18, Marker 1, Haken 1x, naBlast 2x“.
+- ACHTUNG: Während des Baus hat Steam die `resources/app.asar` weggeräumt (Datei fehlte).
+  Wiederhergestellt aus `app.asar.bak-cheat1512` (Stand Spiel 1.0.11 + Cheat 1.5.11), dann 1.5.18
+  eingespielt → asar 541.845.627 Bytes. `app.asar.original` ist die ALTE Spielversion
+  (JS index-B2shTZbQ.js) und darf NICHT als Basis genommen werden.
+
 ## 1.5.17 – Unbegrenzter Laderaum
 - Neue Sektion „Laderaum (Rucksack & Schiff)“: Haken + Größe je Behälter (Standard 1.000.000 m³).
 - Umsetzung: das Run-Objekt hat `cargoCap` (Lander/Rucksack) und `holdCap` (Schiffsladeraum).
