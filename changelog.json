@@ -1,5 +1,23 @@
 [
  {
+  "version": "0.2.12",
+  "datum": "2026-11-30",
+  "eintraege": [
+   {
+    "text": "Spiel-Patches blasen die app.asar nicht mehr auf: Bisher blieb beim Einspielen jede alte Fassung der geänderten Dateien als toter Ballast im Archiv – bei No Asteroids waren das rund 7 MB pro Vorgang, nach mehreren Updates mehrere hundert MB. Die Datei wird jetzt komplett sauber neu gepackt.",
+    "admin": false
+   },
+   {
+    "text": "Kontrolle nach dem Patchen: alle Dateien der neuen app.asar werden geprüft (Größe und Prüfsummen). Bleibt eine Datei unlesbar, meldet die App das sofort, statt das Spiel zu beschädigen.",
+    "admin": false
+   },
+   {
+    "text": "Kleinigkeit: Ist das Spiel schon gepatcht, lässt es sich ohne Fehlermeldung erneut patchen (alte Fassung wird vorher entfernt).",
+    "admin": false
+   }
+  ]
+ },
+ {
   "version": "0.2.11",
   "datum": "2026-11-30",
   "eintraege": [

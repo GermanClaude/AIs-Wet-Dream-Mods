@@ -70,19 +70,38 @@ function integritaet(daten) {
   return { algorithm: 'SHA256', hash: crypto.createHash('sha256').update(daten).digest('hex'), blockSize: BLOCK, blocks };
 }
 
-// Neue Archiv-Datei: neuer Kopf + alter Datenbereich unverändert + geänderte Dateien hinten angehängt.
-// Alle anderen Dateien behalten so ihren Offset (der ist relativ zum Datenbereich).
+// Neue Archiv-Datei: alles wird sauber neu gepackt (jede Datei einmal, dicht hintereinander).
+// Früher wurden nur die geänderten Dateien hinten angehängt und der alte Datenbereich blieb
+// stehen - dadurch wuchs die app.asar bei jedem Einspielen um die Größe der geänderten Dateien
+// (bei No Asteroids ~7 MB pro Lauf, nach vielen Updates hunderte MB toter Ballast).
 async function schreibeAsar(quelle, a, geaendert, ziel) {
   const header = JSON.parse(JSON.stringify(a.header));
-  let offset = a.laenge - a.basis;
-  const anhang = [];
-  for (const [rel, daten] of geaendert) {
-    const n = knoten(header, rel);
-    n.offset = String(offset);
-    n.size = daten.length;
-    if (n.integrity) n.integrity = integritaet(daten);
-    offset += daten.length;
-    anhang.push(daten);
+  // Alle echten Dateien in Kopf-Reihenfolge einsammeln (Ordner überspringen).
+  const reihen = [];
+  (function sammle(node, pfad) {
+    for (const name of Object.keys(node.files || {})) {
+      const info = node.files[name];
+      if (info.files) sammle(info, pfad + name + '/');
+      else reihen.push({ rel: pfad + name, info });
+    }
+  })(header, '');
+  const plan = [];
+  let offset = 0;
+  for (const r of reihen) {
+    const n = r.info;
+    if (n.unpacked || n.link !== undefined || n.linkPath !== undefined) continue; // liegt ausserhalb
+    const alt = Number(n.size) || 0;
+    const neu = geaendert.has(r.rel) ? geaendert.get(r.rel).length : alt;
+    plan.push({ n, rel: r.rel, alt, neu, altOffset: Number(n.offset) || 0 });
+    offset += neu;
+  }
+  // Offsets neu vergeben (relativ zum Datenbereich) und geänderte Größen eintragen.
+  offset = 0;
+  for (const p of plan) {
+    p.n.offset = String(offset);
+    p.n.size = p.neu;
+    if (p.n.integrity && geaendert.has(p.rel)) p.n.integrity = integritaet(geaendert.get(p.rel));
+    offset += p.neu;
   }
   const json = Buffer.from(JSON.stringify(header), 'utf8');
   const pad = (4 - (json.length % 4)) % 4;
@@ -90,13 +109,50 @@ async function schreibeAsar(quelle, a, geaendert, ziel) {
   const kopf = Buffer.alloc(16);
   kopf.writeUInt32LE(4, 0); kopf.writeUInt32LE(4 + nutzlast, 4); kopf.writeUInt32LE(nutzlast, 8); kopf.writeUInt32LE(json.length, 12);
   fs.writeFileSync(ziel, Buffer.concat([kopf, json, Buffer.alloc(pad)]));
-  await new Promise((ok, fehler) => {
-    const r = fs.createReadStream(quelle, { start: a.basis });
-    const w = fs.createWriteStream(ziel, { flags: 'a' });
-    r.on('error', fehler); w.on('error', fehler); w.on('finish', ok);
-    r.pipe(w);
-  });
-  for (const d of anhang) fs.appendFileSync(ziel, d);
+  const fdQuelle = fs.openSync(quelle, 'r');
+  const fdZiel = fs.openSync(ziel, 'a');
+  try {
+    const puffer = Buffer.alloc(2 * 1024 * 1024);
+    for (const p of plan) {
+      const daten = geaendert.get(p.rel);
+      if (daten) { fs.writeSync(fdZiel, daten); continue; }
+      let rest = p.alt;
+      let von = a.basis + p.altOffset;
+      while (rest > 0) {
+        const n = Math.min(rest, puffer.length);
+        const gelesen = fs.readSync(fdQuelle, puffer, 0, n, von);
+        if (!gelesen) break;
+        fs.writeSync(fdZiel, puffer, 0, gelesen);
+        von += gelesen; rest -= gelesen;
+      }
+    }
+  } finally {
+    fs.closeSync(fdQuelle); fs.closeSync(fdZiel);
+  }
+}
+
+// Kurze Kontrolle der fertig gepackten Datei: Kopf lesbar, geänderte Dateien liegen vollständig
+// drin und ihre Prüfsummen stimmen. Echte Fehler fallen so auf, bevor das Spiel überschrieben wird.
+function pruefeNeueAsar(pfad, geaendert) {
+  const a = leseAsarKopf(pfad);
+  let ende = a.basis;
+  (function messe(node) {
+    for (const name of Object.keys(node.files || {})) {
+      const info = node.files[name];
+      if (info.files) { messe(info); continue; }
+      if (info.unpacked || info.link !== undefined || info.linkPath !== undefined) continue;
+      ende = Math.max(ende, a.basis + Number(info.offset) + Number(info.size));
+    }
+  })(a.header);
+  if (ende !== a.laenge) throw new Error(`Die neue app.asar ist unvollständig (${a.laenge} statt ${ende} Bytes) – nichts geändert.`);
+  for (const [rel, daten] of geaendert) {
+    const n = knoten(a.header, rel);
+    if (!n) throw new Error(`Die neue app.asar kennt ${rel} nicht – nichts geändert.`);
+    if (Number(n.size) !== daten.length) throw new Error(`Die neue app.asar hat ${rel} falsch abgelegt – nichts geändert.`);
+    const gelesen = leseEintrag(pfad, a, n);
+    if (!gelesen.equals(daten)) throw new Error(`Die neue app.asar liefert ${rel} beschädigt zurück – nichts geändert.`);
+  }
+  return true;
 }
 
 // ---------- Spec anwenden ----------
@@ -203,6 +259,7 @@ async function bereiteVor({ specDatei, spielPfad, tmpOrdner, sichererPfad }) {
   const ops = [];
   const neueAsar = path.join(tmpOrdner, 'app.asar');
   await schreibeAsar(asar, a, geaendert, neueAsar);
+  pruefeNeueAsar(neueAsar, geaendert);
   ops.push({ ziel: asar, kopie: neueAsar, patch: true, marker: spec.marker || null, hinweise: fehlend.slice() });
 
   if (spec.exe) {
@@ -251,4 +308,4 @@ function enthaeltMarker(pfad, marker) {
   } catch { return false; }
 }
 
-module.exports = { bereiteVor, fingerabdruck, enthaeltMarker, leseAsarKopf, knoten, leseEintrag, leseFuses, ersetze, pruefeSpec, fs };
+module.exports = { bereiteVor, fingerabdruck, enthaeltMarker, leseAsarKopf, knoten, leseEintrag, leseFuses, ersetze, pruefeSpec, pruefeNeueAsar, schreibeAsar, fs };
