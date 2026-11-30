@@ -603,3 +603,47 @@ Prüfung: `Syntax ok` für alle drei, `na_jscheck.py` OK, Patch 195.456 Bytes,
 SHA `26291aa9…aad853`, app.asar 520.570.938 Bytes, Gegenprobe „Version 1.5.49,
 Marker 1, Haken 1x, naBlast 2x".
 Offen: Master startet das Spiel neu – dann müssen Koop und Rangliste wieder da sein.
+
+## 1.5.50 – Reiter „Wer ist wer“ ist jetzt ein echter eigener Bereich
+
+Wunsch von Master: der Tab „Wer ist wer“ soll praktisch immer im Menü stehen, sich live
+nach der aktuellen Steam-Rangliste aktualisieren – auch mitten in einer Runde.
+
+Gefundene Fehler:
+- Die Karten „Heute vs. Gesamt“ (`rangVergleich`) und „Spieler suchen“ (`rangSuche`) waren
+  in `TABS` gar nicht eingetragen. `section()` hängt unbekannte Sektionen nach `mehr` –
+  sie landeten also im Reiter „Mehr“ statt in „Wer ist wer“ (das war der „falsche Reiter“).
+- Der ganze Wer-Bereich lag **innerhalb von render()**. Jedes Neuzeichnen (jeder Schalter,
+  jeder Regler, `apply()`) hat `werOut` neu und leer angelegt → die Liste war nach jedem
+  Klick wieder leer und musste auf den 30-s-Takt warten.
+- Der Live-Takt hing an `tick()`, und `tick()` steigt aus, sobald kein Spielstand geladen
+  ist – im Hauptmenü wurde also nie aktualisiert. Beim Öffnen des Reiters wurde ebenfalls
+  nicht geladen (nur über den globalen Takt).
+
+Neu:
+- Der komplette Wer-Bereich (WER_KAT, werWertText, werIdText, werKopieren, werZeichnen,
+  werLaden, werZeitraum, Suche, werVergleich, werTick) steht auf **Modulebene** vor
+  `render()`. `baueWerBereich()` hängt die drei Karten ein und wird in `render()` **vor**
+  der Spielstandsprüfung aufgerufen – der Reiter funktioniert damit auch im Hauptmenü.
+- Die geladenen Listen liegen in `WER_DATEN`; `werZeichnen()` baut die Anzeige daraus neu
+  auf. Ein Neuzeichnen des Menüs zeigt die Listen also sofort wieder, ohne neu zu laden.
+- Eigener Takt: `setInterval(werTick, 4000)`; `werTick` lädt 1,5 s nach dem Öffnen und dann
+  alle 30 s, solange das Menü offen ist. `tabWahl('wer')` setzt `WER_TICK = 0` und lädt
+  sofort (80 ms verzögert), damit der Reiter nie leer wirkt.
+- Anzeige: Fortschritt „lade …“/„aktualisiere …“, Standzeile mit Zeitraum, Uhrzeit,
+  Anzahl Einträge und Jahr, Hinweis wenn Steam nichts liefert, „Deine Plätze gerade“.
+- CSS: `.kopf` (Listenüberschrift) und `.meld` (Zeile, Monospace, Trennlinie) – vorher
+  waren diese Klassen ungestylt.
+
+Prüfung (headless, `workspace/na_wertest.js`, ohne Spiel/Browser mit Attrappen):
+drei Karten im Reiter, Laden ohne Partie erfolgreich, 7 Kategorien abgefragt, Platz 1 mit
+Name, „DU“-Markierung, SteamID64, Profil-Link, Standzeile, Liste übersteht das Neuzeichnen,
+Live-Takt lädt nach, Zeitraum „Heute“ in der Standzeile → `ALLES IN ORDNUNG`.
+
+Bau/Einspielen: `na_jscheck.py` OK, `node --check` OK, Patch 197.767 Bytes,
+SHA `37cfe214…d9d2e2e`, `app.asar` 520.573.012 Bytes, Gegenprobe „Version 1.5.50,
+Marker 1, Haken 1x, naBlast 2x“, preload/main/boardProcess Syntax ok.
+Katalog 1.5.50 (URL Commit `37c3138`, Download geprüft, Bytes/SHA identisch),
+Manager-Zustand 1.5.50.
+Offen: Live-Test bei Master (Spiel neu starten → Reiter „Wer ist wer“ ohne Partie und
+in einer Runde ansehen).
