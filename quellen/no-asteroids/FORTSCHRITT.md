@@ -428,3 +428,40 @@ dahinter bjustincobb Tag 6.
   Anzeigenamen: https://steamcommunity.com/id/logic343 (SteamID64 76561198008902771,
   Anime-Avatar, 490 Spiele, seit 2009, oeffentlich). Nicht bewiesen - die SteamID
   liefert erst 1.5.39 (Rangliste -> "Weltliste holen") im Spiel.
+
+## 1.5.44 – Zeiträume richtig, Spieler-Suche (Heute/Woche/Monat/Gesamt)
+- Auslöser: „Wer ist Platz 1“ behauptete Platz 1, im Spiel stand bei „Heute“ aber ein Chinese
+  oben und „du bist Platz 5“. Grund gefunden im Spielcode (`src/boards.ts`):
+  - `periodKey(key, period, at)` → `"<board>@<today|week|month>.<fenster>"`, bei `all` = `<board>`.
+  - `activeBoard()` macht daraus `steam = "<steam>_<period>_<fenster/kapazität>"` und
+    `band = 1 + fenster % kapazität * breite`; `steamScore()`/`gameScore()` rechnen den Band-Offset um.
+  - Also: **jeder Zeitraum ist eine eigene Steam-Bestenliste.** Der Cheat schrieb bisher nur in
+    „Gesamt“ (`days` usw.), das Spiel zeigt standardmäßig aber „Heute“ (`days@today.<tag>`).
+- `nacheat.js`:
+  - `zeitraumSchluessel()`, `zeitraumName()`, `ZEITRAEUME` (all/today/week/month) – Port von
+    `periodKey`; Band/Grenzen rechnet der Steam-Prozess selbst, das Menü schickt nur den Schlüssel.
+  - `wertePosten()` schreibt je Wert in „Gesamt“ + „Heute“ (Schalter `S.rangZeit==='alle'`:
+    auch Woche/Monat). `nachweisAlle()` prüft nur noch die Gesamt-Listen (sonst dutzende Zeilen).
+  - Rang-Wächter (`wacheJetzt`) prüft/schreibt ebenfalls Zeiträume (`S.wacheZeit`).
+  - Reiter „Wer ist wer“: Zeitraum-Umschalter (Chips), Listen passend zum Zeitraum.
+  - Neuer Abschnitt „Heute vs. Gesamt“ (`werVergleich`): je Liste Platz 1 + eigener Platz in
+    allen vier Zeiträumen – erklärt die unterschiedlichen Namen.
+  - Neuer Abschnitt „Spieler suchen“ (`suchLauf`): Name oder SteamID64, Tiefe 500–100.000
+    (Standard 5.000), Treffer mit Platz/Wert/SteamID, Stopp-Knopf, zusätzlich „Bereich zeigen“
+    (z. B. Plätze 9990–10010).
+- `bauen.py`: drei neue Haken im Electron-Teil, damit tiefe Bereiche überhaupt abrufbar sind
+  (die Brücke konnte nur `top` = 5 Zeilen):
+  - `build/electron/preload.cjs` → `naSteam.boards.scan(id, scope, von, bis)`
+  - `build/electron/main.cjs` → `ipcMain.handle("steam:board-scan", …)` (Bereich auf max. 5000 je Aufruf)
+  - `build/electron/boardProcess.cjs` → `kind === "scan"`: `boards.lines(board, REQUEST.world, from, to)`
+    + `boards.names()`; `gameScore()` filtert ungültige Werte wie im Spiel.
+  - Alle drei Blöcke mit Markern `/*NA-SCAN*/ … /*NA-SCAN-ENDE*/` umschlossen und einer
+    Aufräum-Regel `ALT_SCAN` – der Patch bleibt dadurch wiederholbar.
+- Prüfung: `na_jscheck.py` OK; Probe-Anwendung auf eine Kopie der asar (`na_test_patch.js`),
+  danach `node --check` auf preload/main/boardProcess/index-*.js = alle OK.
+- Eingespielt: `app.asar` 547.492.872 Bytes, Gegenprobe „Version 1.5.44, Marker 1, Haken 1x,
+  naBlast 2x“; `NA-SCAN` in preload/boardProcess 1x je Datei. Sicherung `app.asar.bak-cheat1543`.
+- Veröffentlicht: Patch 177.878 Bytes, SHA256 05ab6ffb…56dc, Commit `0da1fc1`, Katalog `7aa2a52`
+  (URL auf `0da1fc1`, Download geprüft), Manager-Zustand 1.5.44.
+- Offen: Live-Test durch Master (Spiel neu starten → Entf → „Wer ist wer“ → Zeitraum „Heute“,
+  Vergleich, Suche). Hinweis: die Tiefensuche braucht den Neustart, weil sie im Electron-Teil steckt.
