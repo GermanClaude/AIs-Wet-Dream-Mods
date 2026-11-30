@@ -479,17 +479,34 @@ function schnappschuss(ordner) {
     assert.ok(fs.readFileSync(naAsar).equals(v2), 'kein veraltetes Backup über das Update gelegt');
     bauAsar(naAsar, naDateien);
   });
-  await test('ASAR-Patch: schon gepatcht oder Stelle fehlt → klare Meldung, Spiel bleibt unberührt', async () => {
+  await test('ASAR-Patch: schon gepatchtes Spiel wird ohne Fehler neu gepatcht (überschreibbar)', async () => {
     bauAsar(naAsar, { ...naDateien, 'build/web/index.html': naDateien['build/web/index.html'].replace('<head>', '<head><script>/* NA-CHEAT alt */</script>') });
-    let vorher = fs.readFileSync(naAsar);
-    await wirft(naInstalliere, /schon gepatcht/);
-    assert.ok(fs.readFileSync(naAsar).equals(vorher));
+    const vorher = fs.readFileSync(naAsar);
+    const r = await naInstalliere();
+    // Die Test-Spieldatei ist nur ein Auszug - einzelne Stellen der echten Mod passen darauf nicht
+    // und werden als Hinweis gemeldet. Entscheidend: kein Abbruch, Cheat wird wieder eingebaut.
+    assert.ok((r.hinweise || []).length < 3, 'kein Abbruch, nur einzelne Hinweise');
+    assert.ok(liesAsar(naAsar, 'build/web/index.html').includes('NA-CHEAT'), 'Cheat wieder eingebaut');
+    await naInst.deinstalliere({ modId: naMod.id });
+    assert.ok(fs.readFileSync(naAsar).equals(vorher), 'Zustand von vorher zurück');
+  });
+  await test('ASAR-Patch: einzelne Stelle fehlt nach Spiel-Update → Mod läuft, Rest als Hinweis', async () => {
     bauAsar(naAsar, { ...naDateien, 'build/web/assets/index-ABC.js': spielJs.replace('phase=`boot`', 'phase=`start`') });
-    vorher = fs.readFileSync(naAsar);
-    await wirft(naInstalliere, /Spielobjekt.*nicht gefunden/);
-    assert.ok(fs.readFileSync(naAsar).equals(vorher));
-    assert.ok(fs.readFileSync(naExe).equals(exeOriginal));
+    const r = await naInstalliere();
+    assert.ok((r.hinweise || []).length > 0, 'Hinweis gemeldet statt Abbruch');
+    assert.ok(liesAsar(naAsar, 'build/web/index.html').includes('NA-CHEAT'), 'Mod ist eingebaut');
+    assert.ok(naInst.installierte()[naMod.id], 'Mod gilt als installiert');
+    await naInst.deinstalliere({ modId: naMod.id });
+    bauAsar(naAsar, naDateien);
+  });
+  await test('ASAR-Patch: nichts passt mehr (ganz neue Spielversion) → klare Meldung, Spiel unberührt', async () => {
+    bauAsar(naAsar, { 'package.json': '{"name":"no-asteroids"}', 'build/web/index.html': '<html><head></head><body></body></html>', 'build/web/assets/index-ABC.js': 'var nichts=1;', 'build/web/bild.bin': 'X'.repeat(5000) });
+    const vorher = fs.readFileSync(naAsar);
+    await wirft(naInstalliere, /aktualisiert/);
+    assert.ok(fs.readFileSync(naAsar).equals(vorher), 'Spiel unangetastet');
+    assert.ok(fs.readFileSync(naExe).equals(exeOriginal), 'exe unangetastet');
     assert.equal(naInst.installierte()[naMod.id], undefined);
+    bauAsar(naAsar, naDateien);
   });
 
   await mock.stop();

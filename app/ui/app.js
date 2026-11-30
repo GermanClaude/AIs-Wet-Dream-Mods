@@ -138,13 +138,28 @@ document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('clic
 $('btnErkennen').addEventListener('click', async () => { setzeZustand(await ruf(awd.spieleErkennen())); toast('Spiele neu gesucht.'); });
 $('spielSuche').addEventListener('input', (e) => { ui.spielSuche = e.target.value; zeichneSeite(); });
 
+// Versteckter Zugang zum Admin-Bereich (nur in der eigenen, nicht-öffentlichen Version):
+// Strg+Umschalt+A drücken oder die Adresse mit #admin öffnen.
+function adminZeigen() {
+  if (S.app.oeffentlich) return;
+  ui.adminOffen = true; ui.ansicht = 'admin'; ui.spielId = null;
+  try { zeichne(); } catch { /* noch nicht bereit */ }
+}
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.shiftKey && String(e.key).toLowerCase() === 'a') { e.preventDefault(); adminZeigen(); }
+});
+if (location.hash === '#admin') adminZeigen();
+
 function modsFuer(spielId) { return S.mods.filter((m) => m.spiel === spielId); }
 
 function zeichneSeite() {
-  // Öffentliche Version: Admin-Knopf gibt es nicht.
+  // Admin-Bereich sieht nur, wer ihn auf diesem PC eingerichtet hat (oder ihn gerade offen hat).
+  // In der öffentlichen Version gibt es ihn gar nicht; dort ist auch kein Admin-Befehl vorhanden.
+  // Versteckter Zugang in der eigenen (Admin-)Version: Strg+Umschalt+A oder #admin in der Adresse.
   const adminKnopf = document.querySelector('#nav button[data-ansicht="admin"]');
-  if (adminKnopf) adminKnopf.hidden = !!S.app.oeffentlich;
-  if (S.app.oeffentlich && ui.ansicht === 'admin') ui.ansicht = 'entdecken';
+  const adminSichtbar = !S.app.oeffentlich && (!!S.admin.eingerichtet || ui.ansicht === 'admin' || ui.adminOffen === true);
+  if (adminKnopf) adminKnopf.hidden = !adminSichtbar;
+  if (!adminSichtbar && ui.ansicht === 'admin') ui.ansicht = 'entdecken';
 
   document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('aktiv', !ui.spielId && b.dataset.ansicht === ui.ansicht));
   const n = Object.keys(S.installiert).length;
@@ -379,6 +394,11 @@ async function installiere(m, { reparieren = false } = {}) {
     setzeZustand(r.zustand);
     const mit = r.installiert.filter((id) => id !== m.id).map((id) => (S.mods.find((x) => x.id === id) || { name: id }).name);
     toast(`${m.name} ${reparieren ? 'neu ' : ''}installiert${mit.length ? ` (mit ${mit.join(', ')})` : ''}.`, 'gut');
+    // Nach einem Spiel-Update passen einzelne Stellen nicht mehr: Mod läuft, der Rest wird als
+    // Hinweis gemeldet (kein roter Fehler, keine stille halbe Installation).
+    if ((r.hinweise || []).length) {
+      toast(`Hinweis: ${r.hinweise.length} Teil(e) passen nicht zur Spielversion – ${r.hinweise.slice(0, 3).join('; ')}${r.hinweise.length > 3 ? ' …' : ''}`, '');
+    }
     for (const s of r.zuStarten || []) {
       if (await frage('Programm ausführen?', `„${s.name}“ gehört zu dieser Mod und muss einmal ausgeführt werden (z. B. ein Installer).`, { ja: 'Jetzt ausführen', nein: 'Später' })) await starteExe(s.mod, s.pfad);
     }

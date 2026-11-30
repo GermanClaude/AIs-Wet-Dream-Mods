@@ -75,6 +75,7 @@ class Installer {
     const plan = this.plane(katalog, modId);
     const erledigt = [];
     const zuStarten = [];
+    const hinweise = [];
     for (const m of plan) {
       const vorhanden = this.z.installiert[m.id];
       if (vorhanden && !vorhanden.deaktiviert && vorhanden.version === m.version && m.id !== modId) continue;
@@ -86,8 +87,9 @@ class Installer {
       const r = await this.installiereEinzeln({ mod: m, spiel, spielPfad: pfad, beiFortschritt });
       erledigt.push(m.id);
       zuStarten.push(...r.zuStarten);
+      for (const h of r.hinweise || []) hinweise.push(`${m.name}: ${h}`);
     }
-    return { installiert: erledigt, zuStarten };
+    return { installiert: erledigt, zuStarten, hinweise };
   }
 
   async ladeDateien(mod, beiFortschritt) {
@@ -171,6 +173,7 @@ class Installer {
     const eintrag = { name: mod.name, spiel: mod.spiel, version: mod.version, kategorie: mod.kategorie, zeit: new Date().toISOString(), spielPfad, abhaengigkeiten: mod.abhaengigkeiten || [], dateien: [], ordner: [], backups: [], starter: [], werkzeugOrdner, gepatcht: [] };
     const backupOrdner = path.join(this.ordner, 'backups', slug(mod.id.replace('/', '-')) + '-' + Date.now());
     const zuStarten = [];
+    const hinweise = [];
     try {
       let n = 0;
       for (const op of ops) {
@@ -189,6 +192,7 @@ class Installer {
         if (op.kopie) fs.copyFileSync(op.kopie, op.ziel); else fs.writeFileSync(op.ziel, op.daten());
         eintrag.dateien.push(op.ziel);
         if (op.patch) eintrag.gepatcht.push({ pfad: op.ziel, fp: asarpatch.fingerabdruck(op.ziel), marker: op.marker || null });
+        for (const h of op.hinweise || []) hinweise.push(`${h.name}${h.grund ? ' (' + h.grund + ')' : ''}`);
         if (op.starter) eintrag.starter.push(op.ziel);
         if (op.einmal) { eintrag.starter.push(op.ziel); zuStarten.push({ mod: mod.id, pfad: op.ziel, name: path.basename(op.ziel) }); }
       }
@@ -196,9 +200,10 @@ class Installer {
       this.entferneEintrag(eintrag);
       throw e;
     }
+    if (hinweise.length) eintrag.hinweise = hinweise;
     this.z.installiert[mod.id] = eintrag;
     this.speichern();
-    return { zuStarten };
+    return { zuStarten, hinweise };
   }
 
   // Dateien löschen, Originale zurücklegen, angelegte Ordner (wenn leer) entfernen.

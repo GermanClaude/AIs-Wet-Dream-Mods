@@ -106,7 +106,11 @@ function pruefeSpec(s) {
   if (!Array.isArray(s.dateien) || !s.dateien.length) throw new Error('ASAR-Patch: „dateien“ fehlt.');
 }
 
-function ersetze(text, e, vars, dateiName) {
+// `sammel` ist eine Liste: Passt eine Pflicht-Stelle nicht mehr (Spiel aktualisiert), wird sie
+// dort vermerkt statt eine Ausnahme zu werfen. So baut der Installer die Mod trotzdem ein und
+// meldet den Rest als Hinweis - statt eines roten Fehlers.
+function ersetze(text, e, vars, dateiName, sammel) {
+  const merke = (grund) => { if (sammel) sammel.push({ datei: dateiName, name: e.name || String(e.suche).slice(0, 40), grund }); };
   const fuelle = (vorlage, gruppen) => vorlage.replace(/\{\{(\w+)\}\}|\$([1-9])/g, (m, v, g) => {
     if (v !== undefined) return Object.prototype.hasOwnProperty.call(vars, v) ? (vars[v] ?? 'null') : m;
     return gruppen ? (gruppen[Number(g)] ?? '') : m;
@@ -123,7 +127,7 @@ function ersetze(text, e, vars, dateiName) {
       if (++treffer > 1000) break;
     }
     if (!treffer) {
-      if (e.pflicht !== false) throw new Error(`Stelle „${e.name || e.suche.slice(0, 40)}“ in ${dateiName} nicht gefunden – das Spiel wurde wohl aktualisiert. Bitte eine neue Version der Mod abwarten.`);
+      if (e.pflicht !== false) merke('nicht gefunden');
       return { text, ok: false };
     }
     return { text: aus + text.slice(letzte), ok: true };
@@ -136,7 +140,7 @@ function ersetze(text, e, vars, dateiName) {
     if (i >= 0) { laenge = e.suche.length; neu = e.variablenErsetzen ? fuelle(e.ersatz, null) : e.ersatz; }
   }
   if (i < 0) {
-    if (e.pflicht !== false) throw new Error(`Stelle „${e.name || e.suche.slice(0, 40)}“ in ${dateiName} nicht gefunden – das Spiel wurde wohl aktualisiert. Bitte eine neue Version der Mod abwarten.`);
+    if (e.pflicht !== false) merke('nicht gefunden');
     return { text, ok: false };
   }
   return { text: text.slice(0, i) + neu + text.slice(i + laenge), ok: true };
@@ -158,18 +162,21 @@ async function bereiteVor({ specDatei, spielPfad, tmpOrdner, sichererPfad }) {
   try { spec = JSON.parse(fs.readFileSync(specDatei, 'utf8')); } catch (e) { throw new Error(`ASAR-Patch-Datei unlesbar: ${e.message}`); }
   pruefeSpec(spec);
   const asar = sichererPfad(spielPfad, spec.asar);
-  if (!fs.existsSync(asar)) throw new Error(`${spec.asar} nicht im Spielordner gefunden.`);
+  if (!fs.existsSync(asar)) throw new Error(`${spec.asar} fehlt im Spielordner – meist hat Steam sie bei einer Dateiprüfung entfernt. Bitte in Steam „Eigenschaften → Installierte Dateien → Spieldateien auf Fehler prüfen“ ausführen; danach hier erneut installieren.`);
   const a = leseAsarKopf(asar);
 
   // Pfade auflösen (immer aus den ORIGINAL-Dateien)
-  const lies = (rel) => { const n = knoten(a.header, rel); if (!n) throw new Error(`${rel} fehlt in der app.asar.`); return leseEintrag(asar, a, n).toString('utf8'); };
+  const SPIEL_NEU = 'Das Spiel wurde wahrscheinlich aktualisiert. Sobald eine neue Mod-Version im Katalog ist, wird sie hier automatisch angeboten.';
+  const lies = (rel) => { const n = knoten(a.header, rel); if (!n) throw new Error(`${rel} gibt es in dieser Spielversion nicht (${SPIEL_NEU})`); return leseEintrag(asar, a, n).toString('utf8'); };
   const geaendert = new Map();
+  const fehlend = [];      // Pflicht-Stellen, die nicht mehr passen (Spiel-Update)
+  let getroffen = 0;       // wie viele Ersetzungen geklappt haben
   let markerGefunden = false;
   for (const d of spec.dateien) {
     let rel = d.pfad;
     if (!rel && d.pfadAus) {
       const m = new RegExp(d.pfadAus.suche).exec(lies(d.pfadAus.datei));
-      if (!m) throw new Error(`Haupt-Datei nicht gefunden (${d.pfadAus.datei}).`);
+      if (!m) throw new Error(`Die Spiel-Datei ${d.pfadAus.datei} ist in dieser Spielversion anders aufgebaut. ${SPIEL_NEU}`);
       rel = d.pfadAus.vorlage.replace(/\$([1-9])/g, (x, g) => m[Number(g)] ?? '');
     }
     if (!rel) throw new Error('ASAR-Patch: Datei ohne „pfad“.');
@@ -177,18 +184,26 @@ async function bereiteVor({ specDatei, spielPfad, tmpOrdner, sichererPfad }) {
     if (spec.marker && text.includes(spec.marker)) markerGefunden = true;
     const vars = {};
     for (const [k, re] of Object.entries(d.variablen || {})) { const m = new RegExp(re).exec(text); vars[k] = m ? m[1] : null; }
-    for (const e of d.ersetzungen || []) text = ersetze(text, e, vars, rel).text;
+    for (const e of d.ersetzungen || []) {
+      const r = ersetze(text, e, vars, rel, fehlend);
+      text = r.text;
+      if (r.ok) getroffen++;
+    }
     geaendert.set(rel, Buffer.from(text, 'utf8'));
   }
   // Ist die Mod schon im Spiel? Dann darf nur ein Patch darüber, der die alte Fassung selbst
   // entfernt (spec.ueberschreibbar) – so klappt auch das Update einer per Skript eingespielten Mod.
   if (markerGefunden && !spec.ueberschreibbar) throw new Error('Das Spiel ist schon gepatcht (z. B. mit einem alten Skript). Bitte zuerst in Steam „Dateien auf Fehler prüfen“, dann nochmal installieren.');
+  // Nichts passt mehr? Dann würde die Mod gar nichts bewirken - das bleibt ein echter Fehler.
+  if (!getroffen && fehlend.length) {
+    throw new Error(`Diese Mod passt nicht zur installierten Spielversion (${fehlend.length} Stellen nicht gefunden) – das Spiel wurde wahrscheinlich aktualisiert. Sobald eine neue Mod-Version im Katalog ist, wird sie hier automatisch angeboten.`);
+  }
 
   fs.mkdirSync(tmpOrdner, { recursive: true });
   const ops = [];
   const neueAsar = path.join(tmpOrdner, 'app.asar');
   await schreibeAsar(asar, a, geaendert, neueAsar);
-  ops.push({ ziel: asar, kopie: neueAsar, patch: true, marker: spec.marker || null });
+  ops.push({ ziel: asar, kopie: neueAsar, patch: true, marker: spec.marker || null, hinweise: fehlend.slice() });
 
   if (spec.exe) {
     const exe = sichererPfad(spielPfad, spec.exe);
