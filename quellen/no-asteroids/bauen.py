@@ -97,6 +97,64 @@ ALT_HAKEN = [
      'ersatz': r'$1=e=>$2.find($3=>$4.id===e)$5$6'},
 ]
 
+# ---- 1.5.44: Tiefensuche in den Ranglisten (Name / Platz bis 50.000) ------
+# Bisher kennt die Bruecke nur "top" (die ersten 5 Zeilen einer Liste). Fuer die
+# Suche nach einem Spieler - auch auf Platz 10.000 - braucht das Menue einen
+# Bereich der Liste. Dafuer werden drei Stellen im Electron-Teil gehakt:
+#   preload.cjs       -> neuer Aufruf naSteam.boards.scan(id, scope, von, bis)
+#   main.cjs          -> nimmt ihn an und reicht ihn an den Steam-Hilfsprozess
+#   boardProcess.cjs  -> holt den Bereich (DownloadLeaderboardEntries) + Namen
+# Alles mit Markern umschlossen (/*NA-SCAN*/ ... /*NA-SCAN-ENDE*/), damit ein
+# erneutes Anwenden die Stellen zuerst wieder entfernt.
+ALT_SCAN = {
+    'name': 'Alte Tiefensuche entfernen',
+    'regex': True, 'alle': True, 'pflicht': False,
+    'suche': r'\n?/\*NA-SCAN\*/[\s\S]*?/\*NA-SCAN-ENDE\*/',
+    'ersatz': '',
+}
+SCAN_PRELOAD = {
+    'name': 'Tiefensuche: Bruecke',
+    'regex': False, 'pflicht': False,
+    'suche': '    top: (id, scope) => import_electron.ipcRenderer.invoke("steam:board-top", id, scope)',
+    'ersatz': '    top: (id, scope) => import_electron.ipcRenderer.invoke("steam:board-top", id, scope),\n'
+              '    /*NA-SCAN*/scan: (id, scope, from, to) => import_electron.ipcRenderer.invoke("steam:board-scan", id, scope, from, to)/*NA-SCAN-ENDE*/',
+}
+SCAN_MAIN = {
+    'name': 'Tiefensuche: Empfaenger',
+    'regex': False, 'pflicht': False,
+    'suche': 'import_electron15.ipcMain.handle("steam:board-faces", async (_e, ids) => {',
+    'ersatz': '/*NA-SCAN*/import_electron15.ipcMain.handle("steam:board-scan", async (_e, id, scope, from, to) => {\n'
+              '  if (!boardsEnabled() || typeof id !== "string" || scope !== "world" && scope !== "friends") return null;\n'
+              '  const a = Math.max(1, Math.floor(Number(from) || 1));\n'
+              '  const b = Math.min(a + 4999, Math.floor(Number(to) || a));\n'
+              '  if (!(b >= a)) return null;\n'
+              '  await titleReady;\n'
+              '  return boards.request({ kind: "scan", id, scope, from: a, to: b });\n'
+              '});\n'
+              '/*NA-SCAN-ENDE*/import_electron15.ipcMain.handle("steam:board-faces", async (_e, ids) => {',
+}
+SCAN_BOARD = {
+    'name': 'Tiefensuche: Steam-Prozess',
+    'regex': False, 'pflicht': False,
+    'suche': '    if (request.kind === "top") return boards.top(def, request.scope);',
+    'ersatz': '    if (request.kind === "top") return boards.top(def, request.scope);\n'
+              '    /*NA-SCAN*/if (request.kind === "scan") {\n'
+              '      const board = await boards.board(def, false);\n'
+              '      if (board === null) return null;\n'
+              '      if (board === 0n) return { rows: [] };\n'
+              '      const from = Math.max(1, Math.floor(Number(request.from) || 1));\n'
+              '      const to = Math.min(from + 4999, Math.floor(Number(request.to) || from));\n'
+              '      const read = await boards.lines(board, request.scope === "friends" ? REQUEST.friends : REQUEST.world, from, to);\n'
+              '      if (!read) return null;\n'
+              '      const valid = read.flatMap((r) => {\n'
+              '        const score = gameScore(def, r.score);\n'
+              '        return score === null ? [] : [{ ...r, score }];\n'
+              '      });\n'
+              '      const names = await boards.names(valid.map((r) => r.id));\n'
+              '      return { rows: valid.map((r) => ({ ...r, name: names.get(r.id) ?? "" })) };\n'
+              '    }/*NA-SCAN-ENDE*/',
+}
+
 spec = {
     'format': 1,
     'typ': 'asar-patch',
@@ -166,6 +224,10 @@ spec = {
                  'ersatz': 'micOn(){if(globalThis.__naStumm)return!1;if(!this.voiceOpen())return!1;'},
             ],
         },
+        # 1.5.44: Tiefensuche in den Ranglisten (Spieler suchen, auch Platz 10.000)
+        {'pfad': 'build/electron/preload.cjs', 'ersetzungen': [ALT_SCAN, SCAN_PRELOAD]},
+        {'pfad': 'build/electron/main.cjs', 'ersetzungen': [ALT_SCAN, SCAN_MAIN]},
+        {'pfad': 'build/electron/boardProcess.cjs', 'ersetzungen': [ALT_SCAN, SCAN_BOARD]},
     ],
 }
 

@@ -66,7 +66,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
-  var NA_VER = '1.5.43';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
+  var NA_VER = '1.5.44';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -496,6 +496,42 @@
     var s = game() && game().state, jahr = (s && s.year) || 1;
     return jahr > 1 ? basis + '_ng' + (jahr - 1) : basis;
   }
+
+  // ---- Zeitraeume der Ranglisten: Heute / Woche / Monat / Gesamt --------------
+  // 1.5.44: Das Spiel fuehrt fuer JEDEN Zeitraum eine EIGENE Steam-Bestenliste. Der
+  // Name ist  <board>@< today|week|month >.<zeitfenster>  (bei "Gesamt" einfach <board>).
+  // Zeitfenster = Tag seit 1970, Woche (Montag) oder Monat. Darum zeigt "Heute" ganz
+  // andere Spieler als "Gesamt": Wer in "Gesamt" Platz 1 hat, ist in der Tagesliste
+  // deshalb noch lange nicht oben - und umgekehrt. Genau das war der Grund, warum
+  // "Wer ist Platz 1" falsch aussah: geschrieben wurde nur in "Gesamt".
+  // (Nachgebaut aus dem Spielcode: periodKey() in src/boards.ts.)
+  var ZEITRAEUME = [
+    { id: 'all', name: 'Gesamt' },
+    { id: 'today', name: 'Heute' },
+    { id: 'week', name: 'Woche' },
+    { id: 'month', name: 'Monat' }
+  ];
+  function zeitraumSchluessel(basis, zeitraum, at) {
+    if (!zeitraum || zeitraum === 'all') return basis;
+    var ms = at || Date.now();
+    var tag = Math.floor(ms / 864e5), idx = tag;
+    if (zeitraum === 'week') idx = Math.floor((tag + 3) / 7);
+    else if (zeitraum === 'month') { var d = new Date(ms); idx = (d.getUTCFullYear() - 1970) * 12 + d.getUTCMonth(); }
+    return basis + '@' + zeitraum + '.' + idx;
+  }
+  function zeitraumName(id) {
+    for (var i = 0; i < ZEITRAEUME.length; i++) if (ZEITRAEUME[i].id === id) return ZEITRAEUME[i].name;
+    return String(id);
+  }
+  // In welche Zeitraeume soll geschrieben werden? (Schalter im Ranglisten-Reiter)
+  function schreibZeitraeume() {
+    var w = S.rangZeit;
+    return (w === 'alle') ? ['all', 'today', 'week', 'month'] : ['all', 'today'];
+  }
+  function wacheZeitraeume() {
+    var w = S.wacheZeit;
+    return (w === 'alle') ? ['all', 'today', 'week', 'month'] : ['all', 'today'];
+  }
   function ranglisteSchreiben(ziel) {
     return new Promise(function (fertig) {
       var b = steamBoards();
@@ -578,12 +614,20 @@
       if (!st) { fertig({ ok: false, text: 'Steam-Rangliste nicht verfügbar (nicht angemeldet?)' }); return; }
       if (!st.writes) { fertig({ ok: false, text: 'Steam nimmt in dieser Sitzung keine Einträge an (kein Schreibrecht)' }); return; }
       var s = game() && game().state, jahr = (s && s.year) || 1;
-      var liste = [];
+      var liste = [], zeitraeume = schreibZeitraeume();
       function dazu(basis, wert, name, einheit) {
         var n = grenzen(basis, wert);
         if (n === null) return;
-        liste.push({ id: basis, wert: n, name: name + ' (Jahr 1)', einheit: einheit });
-        if (jahr > 1) liste.push({ id: boardKennung(basis), wert: n, name: name + ' (Jahr ' + jahr + ')', einheit: einheit });
+        var ids = [{ id: basis, jahr: 1 }];
+        if (jahr > 1) ids.push({ id: boardKennung(basis), jahr: jahr });
+        ids.forEach(function (j) {
+          zeitraeume.forEach(function (z) {
+            liste.push({
+              id: zeitraumSchluessel(j.id, z), wert: n, einheit: einheit, zeitraum: z, nurGesamt: z === 'all',
+              name: name + (j.jahr > 1 ? ' (Jahr ' + j.jahr + ')' : '') + (z === 'all' ? '' : ' ' + zeitraumName(z))
+            });
+          });
+        });
       }
       if (w.tage) dazu('days', w.tage, 'Abschlusstag', 'number');
       if (w.crew4) dazu('crew4', w.crew4, 'Crew 2-4', 'number');
@@ -613,7 +657,11 @@
     var b = steamBoards();
     if (!b || typeof b.top !== 'function') return Promise.resolve('');
     var ids = [], gesehen = {};
-    (liste || []).forEach(function (a) { if (!gesehen[a.id]) { gesehen[a.id] = 1; ids.push(a); } });
+    // Nur die Gesamt-Listen gegenpruefen - sonst waeren es dutzende Zeilen (Zeitraeume).
+    (liste || []).forEach(function (a) {
+      if (a.zeitraum && a.zeitraum !== 'all') return;
+      if (!gesehen[a.id]) { gesehen[a.id] = 1; ids.push(a); }
+    });
     if (!ids.length) return Promise.resolve('');
     var zeilen = [];
     return ids.reduce(function (kette, a) {
@@ -680,10 +728,15 @@
     wacheLaeuft = true;
     if (!leise) wacheText('Waechter: pruefe alle Ranglisten ...');
     var jahr = (g.state && g.state.year) || 1;
-    var fragen = [];
+    var fragen = [], wz = wacheZeitraeume();
     WACHE_KAT.forEach(function (k) {
-      fragen.push({ k: k, id: k.id, jahr: 1 });
-      if (jahr > 1) fragen.push({ k: k, id: boardKennung(k.id), jahr: jahr });
+      var ids = [{ id: k.id, jahr: 1 }];
+      if (jahr > 1) ids.push({ id: boardKennung(k.id), jahr: jahr });
+      ids.forEach(function (b) {
+        wz.forEach(function (z) {
+          fragen.push({ k: k, id: zeitraumSchluessel(b.id, z), jahr: b.jahr, zeit: z });
+        });
+      });
     });
     Promise.all(fragen.map(function (f) {
       return Promise.resolve(b.top(f.id, 'world')).then(function (t) { f.t = t; }).catch(function () { f.t = null; });
@@ -691,7 +744,7 @@
       wacheLaeuft = false;
       var auftrag = [], teile = [];
       fragen.forEach(function (f) {
-        var kuerzel = f.k.name + (f.jahr > 1 ? ' (Jahr ' + f.jahr + ')' : '');
+        var kuerzel = f.k.name + (f.jahr > 1 ? ' (Jahr ' + f.jahr + ')' : '') + (f.zeit && f.zeit !== 'all' ? ' ' + zeitraumName(f.zeit) : '');
         var ziel = wacheZiel(f.k, f.jahr);
         var t = f.t;
         var ich = null;
@@ -1704,6 +1757,17 @@ function wacheTick() {
         el('label', { class: 'tg' }, [wacheBox, el('span', { text: 'Rang-Wächter: setzt auf allen Listen den Bestwert (Tag 1, 1800 s, Höchst-Masse) – besser kann niemand sein, nach dem Start und alle 120 s' })]),
         el('button', { text: 'Jetzt prüfen', onclick: function () { wacheJetzt(false); } })
       ]),
+      el('div', { class: 'row' }, [
+        (function () {
+          var box = el('input', { type: 'checkbox' });
+          box.checked = S.wacheZeit === 'alle';
+          box.addEventListener('change', function () {
+            S.wacheZeit = box.checked ? 'alle' : 'kurz'; save();
+            meldung(box.checked ? 'Wächter prüft alle vier Zeiträume.' : 'Wächter prüft Gesamt und Heute.', true);
+          });
+          return el('label', { class: 'tg' }, [box, el('span', { text: 'Wächter auch für Woche und Monat (Standard: Gesamt und Heute)' })]);
+        })()
+      ]),
       el('div', { class: 'sub', id: 'na-wache-stand', text: wacheStand }),
       tagMeld,
       lageOut,
@@ -1797,12 +1861,17 @@ function wacheTick() {
     werLaeuft = true;
     if (!leise) werOut.textContent = 'lade …';
     var g = game(), jahr = (g && g.state && g.state.year) || 1;
+    var zp = werZeitraum();
     var fragen = [];
     WER_KAT.forEach(function (k) {
-      fragen.push({ k: k, id: k.id, jahr: 1, titel: k.name });
-      if (jahr > 1 && k.id !== 'snake' && k.id !== 'rocks') {
-        fragen.push({ k: k, id: boardKennung(k.id), jahr: jahr, titel: k.name + ' (Jahr ' + jahr + ')' });
-      }
+      var ids = [{ id: k.id, jahr: 1 }];
+      if (jahr > 1 && k.id !== 'snake' && k.id !== 'rocks') ids.push({ id: boardKennung(k.id), jahr: jahr });
+      ids.forEach(function (b) {
+        fragen.push({
+          k: k, id: zeitraumSchluessel(b.id, zp), jahr: b.jahr,
+          titel: k.name + (b.jahr > 1 ? ' (Jahr ' + b.jahr + ')' : '') + (zp === 'all' ? '' : ' – ' + zeitraumName(zp))
+        });
+      });
     });
     Promise.all(fragen.map(function (f) {
       return Promise.resolve(b.top(f.id, 'world')).then(function (t) { f.t = t; }).catch(function () { f.t = null; });
@@ -1838,13 +1907,127 @@ function wacheTick() {
         werOut.appendChild(el('div', { class: 'meld', text: meine.join('  ·  ') }));
       }
       var jetzt = new Date();
-      werStandZeile.textContent = 'Stand: ' + jetzt.toLocaleTimeString('de-DE') +
+      werStandZeile.textContent = 'Zeitraum: ' + zeitraumName(zp) + ' · Stand: ' + jetzt.toLocaleTimeString('de-DE') +
         ' · ' + zeilen + ' Einträge · aktualisiert automatisch alle ' + WER_SEK + ' s, solange das Menü offen ist';
     }).catch(function () {
       werLaeuft = false;
       werOut.textContent = 'Rangliste nicht abrufbar (evtl. offline).';
     });
   }
+  // ---- Zeitraum-Auswahl, Vergleich Heute/Gesamt und Tiefensuche (1.5.44) ----
+  function werZeitraum() {
+    var z = S.werZeit;
+    for (var i = 0; i < ZEITRAEUME.length; i++) if (ZEITRAEUME[i].id === z) return z;
+    return 'all';
+  }
+  var suchLaeuft = false;
+  function suchStandText(t) { var e2 = document.getElementById('na-such-stand'); if (e2) e2.textContent = t; }
+  function suchLeeren() { var e2 = document.getElementById('na-such-out'); if (e2) e2.textContent = ''; }
+  function suchZeile(t) {
+    var e2 = document.getElementById('na-such-out');
+    if (e2) e2.appendChild(el('div', { class: 'meld', text: t }));
+  }
+  function scanBereich(id, von, bis) {
+    var n = globalThis.naSteam, b = n && n.boards;
+    if (!b || typeof b.scan !== 'function') return Promise.resolve(null);
+    try { return Promise.resolve(b.scan(id, 'world', von, bis)).catch(function () { return null; }); }
+    catch (e) { return Promise.resolve(null); }
+  }
+  function suchKategorie(id) {
+    for (var i = 0; i < WER_KAT.length; i++) if (WER_KAT[i].id === id) return WER_KAT[i];
+    return WER_KAT[0];
+  }
+  // art = 'name' (Name oder SteamID suchen) oder 'bereich' (Plaetze von..bis zeigen)
+  function suchLauf(art, text, tiefe, vonNr, bisNr, katId) {
+    var b = steamBoards();
+    suchLeeren();
+    if (!b || typeof b.top !== 'function') { suchStandText('Keine Steam-Brücke gefunden.'); return; }
+    if (typeof b.scan !== 'function') {
+      suchStandText('Tiefensuche noch nicht aktiv: das Spiel muss einmal neu gestartet werden, nachdem diese Fassung eingespielt wurde.');
+      return;
+    }
+    if (suchLaeuft) { suchStandText('Es läuft schon eine Suche – erst stoppen.'); return; }
+    suchLaeuft = true;
+    var k = suchKategorie(katId), zp = werZeitraum();
+    var id = zeitraumSchluessel(k.id, zp);
+    var q = String(text || '').trim().toLowerCase();
+    var seite = 500;
+    var von = art === 'bereich' ? Math.max(1, Math.round(Number(vonNr) || 1)) : 1;
+    var bis = art === 'bereich' ? Math.max(von, Math.round(Number(bisNr) || von)) : Math.max(seite, Math.round(Number(tiefe) || 5000));
+    var gelesen = 0, treffer = 0, leer = 0;
+    suchStandText('Suche in ' + k.name + ' (' + zeitraumName(zp) + ') … 0 / ' + bis);
+    function weiter() {
+      if (!suchLaeuft) return;
+      if (von > bis) { schluss(); return; }
+      var bisSeite = Math.min(bis, von + seite - 1);
+      scanBereich(id, von, bisSeite).then(function (r) {
+        if (!suchLaeuft) return;
+        var rows = (r && r.rows) || [];
+        gelesen += rows.length;
+        rows.forEach(function (ro) {
+          var sid = String(ro.id || '');
+          var name = String(ro.name || '');
+          var passt = (art === 'bereich') || (!!name && name.toLowerCase().indexOf(q) >= 0) || (!!q && sid.indexOf(q) >= 0);
+          if (!passt) return;
+          treffer++;
+          if (treffer <= 300) {
+            suchZeile('#' + fmt(ro.rank || 0) + '  ' + (name || '(Name unbekannt)') + '  ·  ' + werWertText(k.art, ro.score) +
+              '  ·  SteamID ' + sid + (ro.me ? '  ·  DU' : ''));
+          }
+        });
+        suchStandText('Suche in ' + k.name + ' (' + zeitraumName(zp) + ') … ' + fmt(Math.min(gelesen, bis)) + ' / ' + fmt(bis) +
+          ' · ' + fmt(treffer) + ' Treffer');
+        if (!rows.length) { leer++; if (leer >= 2) { schluss(); return; } } else { leer = 0; }
+        von = bisSeite + 1;
+        if (von > bis) { schluss(); return; }
+        setTimeout(weiter, 40);
+      }).catch(function () { schluss(); });
+    }
+    function schluss() {
+      suchLaeuft = false;
+      var zusatz = '';
+      if (!treffer) zusatz = ' Nichts gefunden – Steam gibt für viele Plätze keinen Namen heraus (nur für Spieler, die der Client schon kennt). Dann hilft die SteamID oder „Bereich zeigen“.';
+      suchStandText('Fertig: ' + fmt(gelesen) + ' Plätze gelesen, ' + fmt(treffer) + ' Treffer (' + k.name + ', ' + zeitraumName(zp) + ').' + zusatz);
+    }
+    weiter();
+  }
+  // Heute vs. Gesamt: zeigt je Liste Platz 1 und den eigenen Platz in allen vier Zeiträumen.
+  function werVergleich() {
+    var b = steamBoards(), out = document.getElementById('na-vergleich-out');
+    if (!out) return;
+    if (!b || typeof b.top !== 'function') { out.textContent = 'Keine Steam-Brücke gefunden.'; return; }
+    out.textContent = 'vergleiche …';
+    var g = game(), jahr = (g && g.state && g.state.year) || 1;
+    var zeilen = [];
+    var kette = Promise.resolve();
+    WER_KAT.forEach(function (k) {
+      kette = kette.then(function () {
+        var ids = [{ id: k.id, jahr: 1 }];
+        if (jahr > 1 && k.id !== 'snake' && k.id !== 'rocks') ids.push({ id: boardKennung(k.id), jahr: jahr });
+        return Promise.all(ids.map(function (bb) {
+          return Promise.all(ZEITRAEUME.map(function (z) {
+            return Promise.resolve(b.top(zeitraumSchluessel(bb.id, z.id), 'world')).then(function (t) { return { z: z, t: t }; }).catch(function () { return { z: z, t: null }; });
+          })).then(function (liste) {
+            var teile = liste.map(function (l) {
+              if (!l.t) return zeitraumName(l.z.id) + ': –';
+              var p1 = (l.t.rows || [])[0];
+              var ich = l.t.mine || (l.t.rows || []).filter(function (r) { return r.me; })[0] || null;
+              var s = zeitraumName(l.z.id) + ': ' + (p1 ? (p1.me ? 'DU' : (p1.name || '?')) + ' ' + werWertText(k.art, p1.score) : 'leer');
+              if (ich && !(p1 && p1.me)) s += ' / du #' + fmt(ich.rank || 0);
+              return s;
+            });
+            zeilen.push(k.name + (bb.jahr > 1 ? ' (Jahr ' + bb.jahr + ')' : '') + ' -> ' + teile.join('  ·  '));
+          });
+        }));
+      });
+    });
+    kette.then(function () {
+      out.textContent = '';
+      zeilen.forEach(function (t) { out.appendChild(el('div', { class: 'meld', text: t })); });
+      out.appendChild(el('div', { class: 'sub', text: 'Das sind vier getrennte Steam-Listen. „Gesamt“ ist die ewige Liste, „Heute/Woche/Monat“ zählen nur den jeweiligen Zeitraum – deshalb kann oben ein anderer Name stehen als in „Gesamt“.' }));
+    }).catch(function () { out.textContent = 'Vergleich ging nicht (offline?).'; });
+  }
+
   // Der Zeitpunkt liegt ausserhalb von render(), damit ein Neuzeichnen des Menues
   // die Live-Aktualisierung nicht dauernd zuruecksetzt.
   function werTick() {
@@ -1862,6 +2045,24 @@ function wacheTick() {
   globalThis.__naWerTick = werTick;
 
   panel.appendChild(section('rangWer', 'Wer ist wer? (alle Ranglisten live)', [
+    (function () {
+      // Zeitraum-Umschalter: Heute / Woche / Monat / Gesamt (je eine eigene Steam-Liste)
+      var box = el('div', { class: 'chips' });
+      var kn = [];
+      ZEITRAEUME.forEach(function (z) {
+        var b2 = el('button', {
+          class: 'chip' + (werZeitraum() === z.id ? ' an' : ''), text: z.name,
+          onclick: function () {
+            S.werZeit = z.id; save();
+            kn.forEach(function (x) { x.classList.toggle('an', x === b2); });
+            werLaden(false);
+          }
+        });
+        kn.push(b2);
+        box.appendChild(b2);
+      });
+      return el('div', { class: 'row' }, [el('span', { class: 'nm', text: 'Zeitraum (eigene Steam-Liste je Zeitraum):' }), box]);
+    })(),
     el('div', { class: 'row' }, [
       el('button', { class: 'pri', text: 'Jetzt aktualisieren', onclick: function () { werLaden(false); } }),
       el('button', { text: 'Alle mit SteamID kopieren', onclick: werKopieren })
@@ -1879,7 +2080,65 @@ function wacheTick() {
     ]),
     werOut,
     werStandZeile,
-    el('div', { class: 'sub', text: 'Zeigt je Rangliste die Reihenfolge, die Steam gerade hat – mit Name, Wert, SteamID64 und Profil-Link. Wer aufsteigt, steht nach der nächsten Aktualisierung auch oben. Namen allein sind nicht eindeutig, darum die SteamID64 (darüber findet man das Profil; ob jemand das Spiel besitzt, zeigt nur ein angemeldetes Steam im Browser).' })
+    el('div', { class: 'sub', text: 'Zeigt je Rangliste die Reihenfolge, die Steam gerade hat – mit Name, Wert, SteamID64 und Profil-Link. Wichtig: „Gesamt“ und „Heute/Woche/Monat“ sind VIER getrennte Steam-Listen. Wer in „Gesamt“ Platz 1 hat, muss in „Heute“ nicht oben stehen – darum zeigt das Spiel oben oft einen anderen Namen als diese Liste, wenn dort ein anderer Zeitraum gewählt ist.' })
+  ]));
+
+  // ---- Heute vs. Gesamt auf einen Blick -----------------------------------
+  panel.appendChild(section('rangVergleich', 'Heute vs. Gesamt – wer steht wo?', [
+    el('div', { class: 'row' }, [
+      el('button', { class: 'pri', text: 'Alle Zeiträume vergleichen', onclick: function () { werVergleich(); } })
+    ]),
+    el('div', { class: 'sub', id: 'na-vergleich-out', text: 'Noch nicht verglichen.' })
+  ]));
+
+  // ---- Spieler suchen (auch weit unten, z.B. Platz 10.000) -----------------
+  panel.appendChild(section('rangSuche', 'Spieler suchen (Name oder SteamID, auch Platz 10.000)', [
+    el('div', { class: 'row' }, [
+      (function () {
+        var i = el('input', { type: 'text', id: 'na-such-name', placeholder: 'Name oder SteamID' });
+        i.value = S.suchName || '';
+        i.addEventListener('change', function () { S.suchName = i.value; save(); });
+        return i;
+      })(),
+      (function () {
+        var sel = el('select', { id: 'na-such-kat' });
+        sel.style.cssText = 'background:#0b1725;color:#eaf3ff;border:1px solid #2c4056;border-radius:9px;padding:7px 9px;min-height:38px;font:inherit';
+        WER_KAT.forEach(function (k) {
+          var o = el('option', { value: k.id, text: k.name });
+          if ((S.suchKat || 'days') === k.id) o.selected = true;
+          sel.appendChild(o);
+        });
+        sel.addEventListener('change', function () { S.suchKat = sel.value; save(); });
+        return sel;
+      })(),
+      (function () {
+        var i = el('input', { type: 'number', min: '500', max: '100000', step: '500' });
+        i.value = String(S.suchTiefe || 5000);
+        i.style.width = '110px';
+        i.addEventListener('change', function () { S.suchTiefe = Math.max(500, Math.min(100000, Number(i.value) || 5000)); save(); });
+        return i;
+      })(),
+      el('button', { class: 'pri', text: 'Suchen', onclick: function () {
+        var n = document.getElementById('na-such-name');
+        var kk = document.getElementById('na-such-kat');
+        suchLauf('name', n ? n.value : '', S.suchTiefe || 5000, 0, 0, kk ? kk.value : 'days');
+      } }),
+      el('button', { class: 'red', text: 'Stopp', onclick: function () { suchLaeuft = false; suchStandText('Abgebrochen.'); } })
+    ]),
+    el('div', { class: 'row' }, [
+      el('span', { class: 'nm', text: 'oder Bereich zeigen (Plätze):' }),
+      (function () { var i = el('input', { type: 'number', min: '1' }); i.value = String(S.suchVon || 1); i.style.width = '100px'; i.addEventListener('change', function () { S.suchVon = Number(i.value) || 1; save(); }); return i; })(),
+      (function () { var i = el('input', { type: 'number', min: '1' }); i.value = String(S.suchBis || 50); i.style.width = '100px'; i.addEventListener('change', function () { S.suchBis = Number(i.value) || 50; save(); }); return i; })(),
+      el('button', { text: 'Bereich zeigen', onclick: function () {
+        var kk = document.getElementById('na-such-kat');
+        var a = Number(S.suchVon) || 1, b = Number(S.suchBis) || a;
+        if (b - a > 300) b = a + 300;
+        suchLauf('bereich', '', 0, a, b, kk ? kk.value : 'days');
+      } })
+    ]),
+    el('div', { class: 'sub', id: 'na-such-stand', text: 'Bereit. Gesucht wird in dem Zeitraum, der oben gewählt ist.' }),
+    el('div', { class: 'sub', id: 'na-such-out' }),
+    el('div', { class: 'sub', text: 'Gesucht wird die Liste der gewählten Kategorie bis zur eingestellten Tiefe (Standard 5.000 Plätze, mehr dauert länger). Steam gibt Namen nur für Spieler heraus, die der Client schon kennt – fehlt ein Name, findest du den Platz trotzdem über die SteamID oder „Bereich zeigen“. Namen sind nicht eindeutig, die SteamID64 schon.' })
   ]));
   panel.appendChild(section('rangAlle', 'Alle Ranglisten setzen (Platz 1)', [
       el('div', { class: 'row' }, [
@@ -1903,6 +2162,17 @@ function wacheTick() {
       ]),
       el('div', { class: 'row' }, [
         el('button', { class: 'pri', text: 'ALLES AUF PLATZ 1 (Tage 1, Zeit 1800, Schicht 5 Mio, Spiele max)', onclick: function () { rangSetzen('alles'); } })
+      ]),
+      el('div', { class: 'row' }, [
+        (function () {
+          var box = el('input', { type: 'checkbox' });
+          box.checked = S.rangZeit === 'alle';
+          box.addEventListener('change', function () {
+            S.rangZeit = box.checked ? 'alle' : 'kurz'; save();
+            meldung(box.checked ? 'Schreibe in alle vier Zeiträume: Gesamt, Heute, Woche, Monat.' : 'Schreibe in Gesamt und Heute (Standard).', true);
+          });
+          return el('label', { class: 'tg' }, [box, el('span', { text: 'Auch in Woche und Monat schreiben (Standard: Gesamt und Heute) – das Spiel hat für jeden Zeitraum eine eigene Liste' })]);
+        })()
       ]),
       rangOut,
       el('div', { class: 'sub', text: 'So zählt das Spiel (die Grenzen sind fest eingebaut): "Abschlusstag" und "Crew 2-4"/"Crew 5-8" laufen aufsteigend - Tag 1 ist Platz 1, erlaubt sind 1-90. "Spielzeit" läuft ebenfalls aufsteigend: Platz 1 hat die KLEINSTE Zeit, nämlich 1800 Sekunden (30 Minuten) - die meiste Spielzeit bringt dort den letzten Platz. "Beste Schicht" läuft absteigend (mehr m³ = besser), aber höchstens 5.000.000 m³ pro Schicht; darüber lehnt das Spiel den Eintrag still ab (20 Millionen gehen nicht). Steam behält immer den besseren Wert (KEEP_BEST), ein schlechterer Eintrag kann einen guten also nicht kaputtmachen. Die Werte gehen an die öffentliche Steam-Bestenliste und sind für andere sichtbar. In Jahr 2+ wird automatisch zusätzlich die Jahresliste geschrieben.' })
