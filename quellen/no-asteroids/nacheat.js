@@ -62,11 +62,11 @@
   globalThis.__naCheatLoaded = true;
 
   var KEY = 'na-cheat-v1';
-  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, luft: false, laderaum: false, laderaumGroesse: 1000000, reichweite: false, reichFaktor: 100, radiusFaktor: 4, wuchtFaktor: 5, free: false, inf: false, infAmount: 100000000, blockAch: true, lokal: true, walletAll: false, wache: true, wacheSek: 120, gastHalt: false };
+  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, luft: false, laderaum: false, laderaumGroesse: 1000000, reichweite: false, reichFaktor: 100, radiusFaktor: 4, wuchtFaktor: 5, free: false, inf: false, infAmount: 100000000, blockAch: true, lokal: true, walletAll: false, wache: true, wacheSek: 120, gastHalt: false, koopWerk: true, koopWeite: 170, koopRadius: 14, koopWucht: 60 };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
-  var NA_VER = '1.5.47';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
+  var NA_VER = '1.5.48';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -163,9 +163,16 @@
     // Koop-sicher: der Host prueft jeden Schlag eines Gastes (fair(): Radius hoechstens 14,
     // Durchschlag hoechstens 60, Trefferpunkt hoechstens 170 m entfernt). Alles darueber
     // lehnt er still ab - dann sieht die Crew kein Loch. Darum hier begrenzen.
-    if (an && S.koopSicher !== false && istGast()) {
-      if (typeof d.radius === 'number') d.radius = Math.min(d.radius, 14);
-      if (typeof d.power === 'number') d.power = Math.min(d.power, 60);
+    // 1.5.48: Die Grenzen sind einstellbar (S.koopWeite/koopRadius/koopWucht) und es gibt
+    // zusaetzlich die Reichweite: nur so weit, wie der Host den Trefferpunkt annimmt.
+    if (an && istGast() && (S.koopWerk !== false || S.koopSicher !== false)) {
+      var kW = S.koopWerk !== false;
+      var gR = kW ? Math.max(1, Math.min(14, Math.round(Number(S.koopRadius) || 14))) : 14;
+      var gP = kW ? Math.max(1, Math.min(60, Math.round(Number(S.koopWucht) || 60))) : 60;
+      var gW = kW ? Math.max(1, Math.min(170, Math.round(Number(S.koopWeite) || 170))) : 170;
+      if (typeof d.radius === 'number') d.radius = Math.min(d.radius, gR);
+      if (typeof d.power === 'number') d.power = Math.min(d.power, gP);
+      if (typeof d.reach === 'number') d.reach = Math.min(d.reach, gW);
     }
     if (an) used = true;
     return d;
@@ -1352,6 +1359,36 @@ function wacheTick() {
       save(); apply(true); render();
     }
     rwF.addEventListener('change', rwNeu); rdF.addEventListener('change', rwNeu); wcF.addEventListener('change', rwNeu);
+    // ---- Koop-Modus: genau so viel abbauen, wie die Crew auch sieht (1.5.48) ----
+    // Der Host nimmt von einem Gast nur Schaeden an, die in seinen Grenzen liegen
+    // (Radius 14, Durchschlag 60, Trefferpunkt 170 m). Mit dem Koop-Modus bleiben wir
+    // knapp darunter - dann sieht die Crew jedes Loch, und es wird trotzdem zuegig
+    // abgebaut. Drei Regler zum Ziehen: Weite, Lochgroesse, Durchschlag.
+    var kWerkMeld = el('div', { class: 'sub', text: '' });
+    function kWerkSag(t, gut) { kWerkMeld.style.color = gut === false ? '#fca5a5' : '#86efac'; kWerkMeld.textContent = t; }
+    function koopWerte() {
+      S.koopRadius = Math.max(1, Math.min(14, Math.round(Number(S.koopRadius) || 14)));
+      S.koopWucht = Math.max(1, Math.min(60, Math.round(Number(S.koopWucht) || 60)));
+      S.koopWeite = Math.max(1, Math.min(170, Math.round(Number(S.koopWeite) || 170)));
+      save(); apply(true);
+    }
+    function koopRegler(titel, feld, min, max, einheit) {
+      var wert = Math.max(min, Math.min(max, Math.round(Number(S[feld]) || max)));
+      var out = el('span', { class: 'pct', text: wert + (einheit ? ' ' + einheit : '') });
+      var rg = el('input', { type: 'range', min: String(min), max: String(max), step: '1', value: String(wert), title: titel });
+      var nr = el('input', { type: 'number', min: String(min), max: String(max), step: '1', value: String(wert) });
+      function set(v, from) {
+        v = Math.max(min, Math.min(max, Math.round(Number(v) || min)));
+        S[feld] = v;
+        out.textContent = v + (einheit ? ' ' + einheit : '');
+        if (from !== rg) rg.value = String(v);
+        if (from !== nr) nr.value = String(v);
+        save(); apply(true);
+      }
+      rg.addEventListener('input', function () { set(rg.value, rg); });
+      nr.addEventListener('change', function () { set(nr.value, nr); });
+      return el('div', { class: 'row' }, [el('span', { class: 'nm', text: titel }), rg, out, nr]);
+    }
     var ladW = get(function () { return game().stats; });
     panel.appendChild(section('werkzeug', 'Werkzeug & Laser: Reichweite, Radius, Wucht', [
       el('label', { class: 'tg' }, [rw, el('span', { text: 'Riesen-Reichweite: Laser & Plasma treffen über die ganze Karte, ein Schlag geht bis ans andere Ende' })]),
@@ -1370,6 +1407,40 @@ function wacheTick() {
           S.reichweite = false; save(); apply(true); render();
         } })
       ]),
+      // ---- Koop-Modus mit Reglern (1.5.48) ----
+      (function () {
+        var b = el('input', { type: 'checkbox' }); b.checked = S.koopWerk !== false;
+        b.addEventListener('change', function () {
+          S.koopWerk = !!b.checked; save(); apply(true);
+          kWerkSag(S.koopWerk
+            ? 'Koop-Modus an: alles bleibt in dem Bereich, den der Host von einem Gast annimmt.'
+            : 'Koop-Modus aus: der Laser darf wieder riesig werden – als Gast lehnt der Host zu große Schläge dann still ab.', true);
+          render();
+        });
+        return el('label', { class: 'tg' }, [b, el('span', { text: 'Koop-Modus: nur so viel abbauen, wie die Crew auch sieht (nicht zu viel, nicht zu wenig)' })]);
+      })(),
+      koopRegler('Trefferweite', 'koopWeite', 20, 170, 'm'),
+      koopRegler('Lochgröße', 'koopRadius', 2, 14, ''),
+      koopRegler('Durchschlag', 'koopWucht', 10, 60, ''),
+      el('div', { class: 'row' }, [
+        el('button', { class: 'pri', text: 'Richtig einstellen (170 m · 14 · 60)', onclick: function () {
+          S.koopWerk = true; S.koopWeite = 170; S.koopRadius = 14; S.koopWucht = 60;
+          S.reichweite = true; save(); apply(true); render();
+          kWerkSag('Eingestellt: bis 170 m Entfernung, Lochgröße 14, Durchschlag 60 – das ist genau das Maximum, das der Host von einem Gast annimmt.', true);
+        } }),
+        el('button', { text: 'Vorsichtig (60 m · 6 · 20)', onclick: function () {
+          S.koopWerk = true; S.koopWeite = 60; S.koopRadius = 6; S.koopWucht = 20;
+          S.reichweite = true; save(); apply(true); render();
+          kWerkSag('Vorsichtig eingestellt: bis 60 m, Lochgröße 6, Durchschlag 20 – kleinere Löcher, dafür überall sicher.', true);
+        } }),
+        el('button', { text: 'Grenzen zeigen', onclick: function () {
+          var g2 = istGast() ? 'Gast' : (online() ? 'Host' : 'solo');
+          kWerkSag('Du bist ' + g2 + '. Der Host nimmt von Gästen: Trefferpunkt bis 170 m, Radius bis 14, Durchschlag bis 60. Aktuell eingestellt: ' +
+            S.koopWeite + ' m · Radius ' + S.koopRadius + ' · Durchschlag ' + S.koopWucht + '.', true);
+        } })
+      ]),
+      kWerkMeld,
+      el('div', { class: 'sub', text: 'So findest du die richtige Mitte: bleibt unter den Grenzen des Hosts, dann sieht jeder in der Crew deine Löcher und es wird trotzdem flott abgebaut. Ziehe die Regler nach links, wenn die Crew mitkommen soll (kleinere Löcher, weniger Trümmer) – nach rechts, wenn du schneller vorankommen willst. Als Host gelten diese Grenzen nicht, da sehen alle sowieso, was du abbaust.' }),
       el('div', { class: 'sub', text: 'Reichweite: ×1000 heißt Laser (14 m) trifft auf 14.000 m, Plasma (18 m) auf 18.000 m – praktisch überall. Radius: wie groß das Loch je Schlag wird. Wucht: wie hartes Gestein noch bricht. Beim Umschalten einmal kurz warten, die Werte greifen mit dem nächsten Werkzeugwechsel sofort.' + (ladW && typeof ladW.reach === 'number' ? ' Aktuell: Reichweite ' + Math.round(ladW.reach) + ' m.' : '') })
     ]));
 

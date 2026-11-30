@@ -548,3 +548,29 @@ Bau: `na_jscheck.py` OK, Patch 190.038 Bytes, SHA `70fb1c26…fa1290`,
 `app.asar` 520.565.581 Bytes (kleiner als 1.5.46 – Steam hat die Spiel-Dateien
 offenbar neu geschrieben / Dateiprüfung), Gegenprobe „Version 1.5.47, Marker 1,
 Haken 1x, naBlast 2x“.
+
+## 1.5.48 – Koop-Modus für Werkzeug & Laser mit Reglern (2026-11-30)
+
+Wunsch von Master: bei „Werkzeug & Laser“ eine Koop-Variante, die genau die richtige
+Mitte trifft – nicht zu viel, nicht zu wenig abgebaut, so dass die Crew jedes Loch
+sieht. Und stellbar über Regler zum Hoch-/Runterziehen.
+
+Neu (Sektion `werkzeug`):
+- Schalter „Koop-Modus: nur so viel abbauen, wie die Crew auch sieht“ (`S.koopWerk`,
+  Standard an).
+- Drei Regler + Zahlenfelder, beide ziehbar/tippbar:
+  - Trefferweite 20–170 m (`S.koopWeite`, Standard 170)
+  - Lochgröße/Radius 2–14 (`S.koopRadius`, Standard 14)
+  - Durchschlag/Wucht 10–60 (`S.koopWucht`, Standard 60)
+- Knöpfe „Richtig einstellen (170 m · 14 · 60)“, „Vorsichtig (60 m · 6 · 20)“,
+  „Grenzen zeigen“ (nennt Rolle und aktuelle Werte).
+- `globalThis.__naTool` begrenzt jetzt zusätzlich die **Reichweite** (`reach`) auf
+  `S.koopWeite` – vorher wurden nur Radius und Durchschlag gekappt, ein weiter Strahl
+  traf also außerhalb der 170-m-Grenze und wurde vom Host verworfen.
+
+Hintergrund (aus dem Spielcode): Host-`fair()` nimmt von Gästen Radius ≤ 14,
+power ≤ 60, Trefferpunkt ≤ 170 m. Alles darüber wird still verworfen.
+
+Bau: `na_jscheck.py` OK, Patch 195.467 Bytes, SHA `95a0d237…f32039`,
+`app.asar` 520.570.925 Bytes, Gegenprobe „Version 1.5.48, Marker 1, Haken 1x,
+naBlast 2x“. Offen: Live-Test (Spiel neu starten, Werkzeug-Reiter, Regler ziehen).
