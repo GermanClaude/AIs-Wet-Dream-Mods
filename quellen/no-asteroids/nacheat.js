@@ -1,4 +1,10 @@
 /* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
+   1.5.51: Rang-Waechter als Dauerlaeufer. Er sichert Tag 1 / Spielzeit 1800 s /
+   Hoechst-Masse jetzt schon im Hauptmenue (5 s nach dem Spielstart) und dann alle 60 s,
+   unabhaengig vom Spielstand und vom offenen Menue - vorher hing er an tick() und stieg
+   ohne laufende Partie aus. Standard sind alle vier Zeitraeume (Gesamt, Heute, Woche,
+   Monat), weil Heute/Woche/Monat eigene Listen sind, die sonst leer laufen. Takt im
+   Menue einstellbar (30-600 s), Knopf "Jetzt sichern", Standzeile mit Uhrzeit.
    1.5.50: Reiter "Wer ist wer" ist jetzt ein echter, eigener Bereich: er zeigt die
    Ranglisten auch ohne laufende Partie, die zuletzt geladenen Listen ueberleben jedes
    Neuzeichnen des Menues (vorher war die Anzeige nach jedem Klick leer), und die
@@ -72,7 +78,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
-  var NA_VER = '1.5.50';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
+  var NA_VER = '1.5.51';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -548,9 +554,12 @@
     var w = S.rangZeit;
     return (w === 'alle') ? ['all', 'today', 'week', 'month'] : ['all', 'today'];
   }
+  // 1.5.51: Standard sind ALLE vier Zeitraeume. "Heute/Woche/Monat" sind eigene Listen,
+  // die mit der Zeit leer laufen - wer nur "Gesamt" schreibt, faellt in der Tagesliste
+  // nach Mitternacht raus und sieht dort wieder einen anderen auf Platz 1.
   function wacheZeitraeume() {
     var w = S.wacheZeit;
-    return (w === 'alle') ? ['all', 'today', 'week', 'month'] : ['all', 'today'];
+    return (w === 'kurz') ? ['all', 'today'] : ['all', 'today', 'week', 'month'];
   }
   function ranglisteSchreiben(ziel) {
     return new Promise(function (fertig) {
@@ -706,7 +715,7 @@
   var wacheStand = 'Wächter: noch nicht geprüft.';
   var wacheLaeuft = false, wacheNaechste = 0;
   function wacheAn() { return S.wache !== false; }
-  function wacheSekunden() { var n = Math.round(Number(S.wacheSek)); return (isFinite(n) && n >= 30) ? n : 120; }
+  function wacheSekunden() { var n = Math.round(Number(S.wacheSek)); return (isFinite(n) && n >= 30) ? n : 60; }
   function wacheText(t) {
     wacheStand = t;
     try { var e2 = document.getElementById('na-wache-stand'); if (e2) e2.textContent = t; } catch (e) {}
@@ -743,11 +752,12 @@
       if (!leise) toast('Rang-Waechter: Steam-Rangliste nicht erreichbar (nicht angemeldet?).', false);
       return;
     }
+    // 1.5.51: Der Waechter braucht KEINE laufende Partie mehr - er sichert die Werte
+    // schon im Hauptmenue direkt nach dem Spielstart (Jahr 1, solange kein Stand da ist).
     var g = game();
-    if (!g || !g.state) { if (!leise) toast('Rang-Waechter: erst eine Partie starten.', false); return; }
     wacheLaeuft = true;
     if (!leise) wacheText('Waechter: pruefe alle Ranglisten ...');
-    var jahr = (g.state && g.state.year) || 1;
+    var jahr = (g && g.state && g.state.year) || 1;
     var fragen = [], wz = wacheZeitraeume();
     WACHE_KAT.forEach(function (k) {
       var ids = [{ id: k.id, jahr: 1 }];
@@ -787,22 +797,38 @@
         }).catch(function () { getan.push(a.name + ' Fehler'); });
       })).then(function () {
         try { if (typeof b2.flush === 'function') b2.flush(); } catch (e) {}
-        var txt = 'Waechter: ' + getan.join(' · ');
+        var zeit = new Date().toLocaleTimeString('de-DE');
+        var txt = 'Waechter: ' + getan.join(' · ') + ' · gesichert um ' + zeit;
         wacheText(txt);
-        if (!leise) toast('Rang-Waechter: Bestwert auf allen Listen gesetzt - besser kann niemand sein.', true);
+        if (!leise) toast('Rang-Waechter: Bestwert steht auf allen Listen (gesichert um ' + zeit + ').', true);
+        // Gegenprobe: steht der Eintrag wirklich in der Weltliste? (1 Abfrage)
+        try {
+          Promise.resolve(b2.top('days', 'world')).then(function (t) {
+            if (!t) return;
+            var oben = (t.rows || [])[0], ich = t.mine || (t.rows || []).filter(function (r) { return r.me; })[0] || null;
+            wacheText(txt + ' · Welt: ' + (oben ? 'Platz 1 ' + (oben.name || '?') + ' Tag ' + oben.score : 'Liste leer') +
+              (ich ? ' · du Platz ' + ich.rank + ' (Tag ' + ich.score + ')' : ''));
+          }).catch(function () {});
+        } catch (e) {}
       });
     }).catch(function () { wacheLaeuft = false; wacheText('Waechter: Abfrage ging nicht.'); });
   }
 
+// 1.5.51: eigener Takt, unabhaengig vom Spielstand und vom offenen Menue.
+// Vorher hing der Waechter an tick(), und tick() steigt ohne Spielstand aus - im
+// Hauptmenue wurde also nichts gesichert, und nach einem Neustart stand man erstmal
+// nicht mehr auf Platz 1. Jetzt: 5 s nach dem Spielstart und dann alle 60 s.
 function wacheTick() {
     if (!wacheAn() || wacheLaeuft) return;
-    if (!active() || !steamBoards()) return;
+    if (!steamBoards()) return;
     var jetzt = Date.now();
-    if (!wacheNaechste) { wacheNaechste = jetzt + 10000; return; }   // erst 10 s nach dem Start
+    if (!wacheNaechste) { wacheNaechste = jetzt + 5000; return; }   // 5 s nach dem Start
     if (jetzt < wacheNaechste) return;
     wacheNaechste = jetzt + wacheSekunden() * 1000;
     wacheJetzt(true);
   }
+  globalThis.__naWacheTick = wacheTick;
+  setInterval(function () { try { wacheTick(); } catch (e) {} }, 5000);
 
   // ---- Geld in die gemeinsame Kasse ---------------------------------------
   // Im Koop gibt es EINE Kasse ("Crew-Kasse") - sie gehoert dem Host, Gaeste sehen nur
@@ -2339,18 +2365,34 @@ function wacheTick() {
         el('button', { text: 'Lage neu lesen', onclick: function () { lageText(); render(); } })
       ]),
       el('div', { class: 'row' }, [
-        el('label', { class: 'tg' }, [wacheBox, el('span', { text: 'Rang-Wächter: setzt auf allen Listen den Bestwert (Tag 1, 1800 s, Höchst-Masse) – besser kann niemand sein, nach dem Start und alle 120 s' })]),
-        el('button', { text: 'Jetzt prüfen', onclick: function () { wacheJetzt(false); } })
+        el('label', { class: 'tg' }, [wacheBox, el('span', { text: 'Rang-Wächter (Dauerläufer): sichert auf allen Listen den Bestwert (Tag 1, Spielzeit 1800 s, Höchst-Masse) – 5 s nach dem Spielstart und dann alle ' + wacheSekunden() + ' s. Läuft auch im Hauptmenü und bei geschlossenem Menü. Besser kann niemand sein, höchstens gleich gut.' })]),
+        el('button', { class: 'pri', text: 'Jetzt sichern', onclick: function () { wacheNaechste = 0; wacheJetzt(false); } })
       ]),
       el('div', { class: 'row' }, [
+        el('span', { class: 'nm', text: 'Prüfen alle:' }),
+        (function () {
+          var sel = el('select', { id: 'na-wache-sek' });
+          sel.style.cssText = 'background:#0b1725;color:#eaf3ff;border:1px solid #2c4056;border-radius:9px;padding:7px 9px;min-height:38px;font:inherit';
+          [30, 60, 120, 300, 600].forEach(function (s) {
+            var o = el('option', { value: String(s), text: s + ' s' });
+            if (wacheSekunden() === s) o.selected = true;
+            sel.appendChild(o);
+          });
+          sel.addEventListener('change', function () {
+            S.wacheSek = Number(sel.value) || 60; save();
+            wacheNaechste = 0;
+            wacheText('Wächter: an – prüft alle ' + wacheSekunden() + ' s.');
+          });
+          return sel;
+        })(),
         (function () {
           var box = el('input', { type: 'checkbox' });
-          box.checked = S.wacheZeit === 'alle';
+          box.checked = S.wacheZeit === 'kurz';
           box.addEventListener('change', function () {
-            S.wacheZeit = box.checked ? 'alle' : 'kurz'; save();
-            meldung(box.checked ? 'Wächter prüft alle vier Zeiträume.' : 'Wächter prüft Gesamt und Heute.', true);
+            S.wacheZeit = box.checked ? 'kurz' : 'alle'; save();
+            meldung(box.checked ? 'Wächter prüft nur Gesamt und Heute.' : 'Wächter prüft alle vier Zeiträume (Gesamt, Heute, Woche, Monat).', true);
           });
-          return el('label', { class: 'tg' }, [box, el('span', { text: 'Wächter auch für Woche und Monat (Standard: Gesamt und Heute)' })]);
+          return el('label', { class: 'tg' }, [box, el('span', { text: 'Nur Gesamt und Heute prüfen (Standard: alle vier – „Heute/Woche/Monat“ laufen sonst leer)' })]);
         })()
       ]),
       el('div', { class: 'sub', id: 'na-wache-stand', text: wacheStand }),
