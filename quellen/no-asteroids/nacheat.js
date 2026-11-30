@@ -66,7 +66,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
-  var NA_VER = '1.5.38';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
+  var NA_VER = '1.5.39';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -339,7 +339,7 @@
     ['handel', 'Handel', ['preise']],
     ['ups', 'Upgrades', ['skills', 'toolUps', 'gunUps', 'chargeUps', 'waffen', 'drohnen']],
     ['koop', 'Koop', ['koop', 'raus', 'stimmen', 'koopSchlag']],
-    ['rank', 'Rangliste', ['tag', 'rangAlle']],
+    ['rank', 'Rangliste', ['tag', 'rangAlle', 'rangWer']],
     ['mehr', 'Mehr', ['tasten', 'kombi', 'putzen', 'frei', 'erfolge']]
   ];
   var SEC_ZU = {};
@@ -357,7 +357,8 @@
     waffen: 'beide', drohnen: 'beide', skills: 'beide', toolUps: 'beide',
     gunUps: 'beide', chargeUps: 'beide', koop: 'beide', stimmen: 'beide',
     koopSchlag: 'beide', raus: 'host', tag: 'host', rangAlle: 'lokal',
-    tasten: 'beide', kombi: 'beide', putzen: 'host', frei: 'lokal', erfolge: 'lokal'
+    tasten: 'beide', kombi: 'beide', putzen: 'host', frei: 'lokal', erfolge: 'lokal',
+    rangWer: 'lokal'
   };
   var KOOP_TXT = {
     beide: 'Im Koop wirksam: als Host fuer die ganze Crew, als Gast bei dir selbst.',
@@ -1729,7 +1730,49 @@
         nachweisAlle(r.liste).then(function (n) { if (n) rangMeldung('Eingetragen: ' + r.text + '.' + n, true); });
       });
     }
-    panel.appendChild(section('rangAlle', 'Alle Ranglisten setzen (Platz 1)', [
+    // ---- Wer ist Platz 1? Steam-ID und Profil-Link zu einem Ranglisten-Eintrag (1.5.39) ----
+  // Die Rangliste liefert je Zeile {id, name, score, rank} - id ist die SteamID64.
+  // Damit laesst sich der Spieler eindeutig finden (Name allein ist nicht eindeutig).
+  var werLinks = [];
+  var werOut = el('div', { class: 'meld', text: 'noch nicht geladen' });
+  function werKopieren() {
+    if (!werLinks.length) { meldung('Erst die Weltliste holen.', false); return; }
+    var txt = werLinks.join('\n');
+    try {
+      navigator.clipboard.writeText(txt).then(function () {
+        meldung('Profil-Links kopiert.');
+      }, function () { meldung('Kopieren ging nicht - die Links stehen im Menue.', false); });
+    } catch (e) { meldung('Kopieren ging nicht - die Links stehen im Menue.', false); }
+  }
+  function werHolen() {
+    var b = steamBoards();
+    if (!b || typeof b.top !== 'function') { werOut.textContent = 'Keine Steam-Bruecke gefunden.'; return; }
+    var kennung = boardKennung('days');
+    werOut.textContent = 'lade ...';
+    Promise.resolve(b.top(kennung, 'world')).then(function (t) {
+      var rows = (t && t.rows) || [];
+      if (!rows.length) { werOut.textContent = 'Keine Eintraege gefunden.'; return; }
+      werLinks = [];
+      werOut.textContent = '';
+      rows.forEach(function (r) {
+        var sid = r.id === undefined || r.id === null ? '' : String(r.id);
+        var echteId = /^7656\d{13}$/.test(sid);
+        var text = (r.rank ? r.rank + '. ' : '') + (r.name || '?') + ' - Tag ' + r.score;
+        werLinks.push(text + (echteId ? ' - https://steamcommunity.com/profiles/' + sid : ' - (keine Steam-ID)'));
+        werOut.appendChild(el('div', { class: 'meld', text: text + (echteId ? '  |  SteamID ' + sid : '  |  keine ID geliefert') }));
+      });
+      meldung('Weltliste geladen: ' + rows.length + ' Eintraege.');
+    }).catch(function () { werOut.textContent = 'Rangliste nicht abrufbar (evtl. offline).'; });
+  }
+
+  panel.appendChild(section('rangWer', 'Wer ist Platz 1? (Steam-Profil finden)', [
+    el('div', { class: 'row' }, [
+      el('button', { class: 'pri', text: 'Weltliste holen (Name + Steam-ID)', onclick: werHolen }),
+      el('button', { text: 'Profil-Links kopieren', onclick: werKopieren })
+    ]),
+    werOut
+  ]));
+  panel.appendChild(section('rangAlle', 'Alle Ranglisten setzen (Platz 1)', [
       el('div', { class: 'row' }, [
         el('span', { class: 'nm', text: 'Abschlusstag (1-90, kleiner = besser):' }), fTage,
         el('button', { text: 'Tag 1 = Platz 1', onclick: function () { fTage.value = '1'; rangSetzen('tag'); } }),
