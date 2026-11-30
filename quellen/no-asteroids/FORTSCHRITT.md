@@ -528,3 +528,23 @@ Bau und Einspielen:
 
 Offen: Live-Test durch Master (Spiel neu starten). Erwartung: als Gast hält das
 Gast-Paket Geld und Upgrades sichtbar oben, die Crew sieht davon nichts.
+
+## 1.5.47 – Statuszeile sagt jetzt, wer man ist (2026-11-30)
+
+Rückmeldung von Master: oben im Menü stand nur „Solo · F4 alles · Entf schließt ·
+Steam schreiben: erlaubt, Konto …“ – man konnte nicht erkennen, in welcher Rolle man
+gerade steckt und was das für die Cheats heißt.
+
+Neu:
+- Diagnosezeile (`diag`) in Klartext:
+  - `Du bist GAST (dein Spiel ist die Kopie des Hosts) · Gast-Paket an/aus · F4 = alles geben · Entf = Menü auf/zu`
+  - `Du bist HOST – Cheats wirken für die ganze Crew · …`
+  - `Solo – alle Cheats voll wirksam · …`
+  - `kein Spielstand – starte eine Partie · …`
+- `steamLage()` lesbar: `| Steam-Rangliste: schreibbar, Konto …629244` bzw. `gesperrt (nicht angemeldet?)`.
+- Gast-Warnkasten oben verweist auf das Gast-Paket.
+
+Bau: `na_jscheck.py` OK, Patch 190.038 Bytes, SHA `70fb1c26…fa1290`,
+`app.asar` 520.565.581 Bytes (kleiner als 1.5.46 – Steam hat die Spiel-Dateien
+offenbar neu geschrieben / Dateiprüfung), Gegenprobe „Version 1.5.47, Marker 1,
+Haken 1x, naBlast 2x“.

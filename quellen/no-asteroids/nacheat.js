@@ -66,7 +66,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
-  var NA_VER = '1.5.46';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
+  var NA_VER = '1.5.47';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -473,12 +473,12 @@
   function steamLage() {
     try {
       var n = globalThis.naSteam, b = n && n.boards;
-      if (!b) return ' · Steam: keine Bruecke';
+      if (!b) return '  |  Steam: keine Brücke';
       var st = typeof b.status === 'function' ? b.status() : null;
-      var teile = ['Steam schreiben: ' + (st && st.writes ? 'erlaubt' : 'gesperrt')];
-      if (st && st.account) teile.push('Konto ' + String(st.account).slice(-6));
-      return ' · ' + teile.join(', ');
-    } catch (e) { return ' · Steam: Fehler'; }
+      var teile = ['Steam-Rangliste: ' + (st && st.writes ? 'schreibbar' : 'gesperrt (nicht angemeldet?)')];
+      if (st && st.account) teile.push('Konto …' + String(st.account).slice(-6));
+      return '  |  ' + teile.join(', ');
+    } catch (e) { return '  |  Steam: Fehler'; }
   }
 
   // ---- Steam-Rangliste direkt schreiben (Bruecke naSteam im Spiel) ----
@@ -1135,8 +1135,18 @@ function wacheTick() {
     var diag = el('div', { class: 'diag', text: '' });
     panel.appendChild(diag);
     try {
-      var rolle = !st ? 'kein Spielstand' : (istGast() ? 'Koop: Gast' : (online(g) ? 'Koop: Host' : 'Solo'));
-      diag.textContent = rolle + ' · F4 alles · Entf schließt' + steamLage();
+      // 1.5.47: Die Zeile sagt jetzt klar, WER du gerade bist und was das fuer die
+      // Cheats bedeutet - vorher stand da nur "Solo" und die Steam-Kontozeile.
+      var teile = [];
+      if (!st) teile.push('kein Spielstand – starte eine Partie');
+      else if (istGast()) {
+        teile.push('Du bist GAST (dein Spiel ist die Kopie des Hosts)');
+        teile.push(S.gastHalt ? 'Gast-Paket an' : 'Gast-Paket aus – Reiter Koop → „Was als Gast geht“');
+      } else if (online(g)) teile.push('Du bist HOST – Cheats wirken für die ganze Crew');
+      else teile.push('Solo – alle Cheats voll wirksam');
+      teile.push('F4 = alles geben');
+      teile.push('Entf = Menü auf/zu');
+      diag.textContent = teile.join('  ·  ') + steamLage();
     } catch (e) { diag.textContent = ''; }
 
     panel.appendChild(rumpf);
@@ -1149,7 +1159,7 @@ function wacheTick() {
     // 1.5.1: Sperre entfernt - im Koop wirken die Cheats nur beim eigenen Spieler.
     if (online(g)) {
       var txt = istGast()
-        ? 'Koop aktiv (du bist Gast) - die Cheats wirken nur bei dir. Käufe und Verkäufe laufen mit dem Häkchen unten auf deinem eigenen Spielstand, die gemeinsame Kasse der anderen bleibt unberührt.'
+        ? 'Koop aktiv (du bist Gast) – dein Spiel ist die Kopie des Hosts, darum wirken die Cheats nur bei dir. Nimm im Reiter Koop das „Gast-Paket“: es hält Geld, Werkzeuge, Upgrades, Laderaum und Luft bei dir oben. Käufe laufen auf deinem eigenen Spielstand, die gemeinsame Kasse der anderen bleibt unberührt.'
         : 'Koop aktiv (du bist Host) - die Cheats wirken bei allen, weil dein Spielstand der gemeinsame ist.';
       rumpf.appendChild(el('div', { class: 'warn', text: txt }));
     }
