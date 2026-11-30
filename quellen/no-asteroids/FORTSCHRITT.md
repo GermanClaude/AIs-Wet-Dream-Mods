@@ -465,3 +465,31 @@ dahinter bjustincobb Tag 6.
   (URL auf `0da1fc1`, Download geprüft), Manager-Zustand 1.5.44.
 - Offen: Live-Test durch Master (Spiel neu starten → Entf → „Wer ist wer“ → Zeitraum „Heute“,
   Vergleich, Suche). Hinweis: die Tiefensuche braucht den Neustart, weil sie im Electron-Teil steckt.
+
+## 1.5.45 – „Später zur Crew“ (aus der Raumstation nachträglich auf den Asteroiden)
+- Wunsch: Wenn die anderen die Schicht starten und ohne mich zum Meteoriten fliegen
+  („gelandet“), will ich nachträglich hinterher – und für die Crew sichtbar.
+- Fund im Spielcode (`index-*.js`, 1.0.12): `attachCoop()` gibt der Koop-Verwaltung
+  (`this.coop = new IEe(e, {...})`) ein Rückruf-Objekt mit u. a.
+  `startShift()`, `toShip()`, `shift()`, `here()`, `state()`, `setState()`.
+  `startShift()` ist genau der Spiel-Weg: ist `phase === 'hub'`, ruft es `startRun()` →
+  `spawnAtLander()`; sonst `guestAboard()`/`guestSeat`. Erreichbar über
+  `game().coop.game.startShift()` (`IEe` speichert das Objekt als `this.game`).
+- `nacheat.js` (1.5.45):
+  - `koopRueckrufe()`, `shiftLaeuft()` (prüft `coop.hostShift === 'run'` und
+    `game.crewOnRock()`), `crewLage()`, `zuCrew()`.
+  - `zuCrew()` prüft: Koop aktiv, `phase === 'hub'`, Schicht läuft → ruft `startShift()`.
+    Sonst klare Meldung. Kein Springen, kein Erzwingen beim Host.
+  - `zuCrewAuto()` hängt in `tick()` und fliegt bei `S.autoCrew === true` automatisch
+    hinterher (Sperre 8 s, damit es nicht in einer Tour feuert).
+  - Neuer Abschnitt im Reiter Koop: `crewNach` („Koop: später zur Crew“) mit Knopf
+    „JETZT ZUR CREW“, „Lage zeigen“ und dem Automatik-Schalter.
+  - Koop-Plakette `beide`, weil der eigene Run normal startet und die Crew einen als
+    Mitspieler (`place 'rock'`) sieht.
+- Eingespielt: `app.asar` 547.497.937 Bytes, Gegenprobe „Version 1.5.45, Marker 1,
+  Haken 1x, naBlast 2x“; Sicherung `app.asar.bak-cheat1544`.
+- Veröffentlicht: Patch 183.027 Bytes, SHA256 bdd449fa…c8ae, Commit `85977db`,
+  Katalog `13b5de4` (URL geprüft), Manager-Zustand 1.5.45.
+- Offen: Live-Test durch Master (Spiel neu starten, Koop → „Später zur Crew“).
+  Ehrlich dazu: ob der Host das Mitfliegen mitten in der Schicht immer durchlässt, zeigt
+  erst der Test – technisch ist es der normale Spielweg.
