@@ -66,7 +66,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
-  var NA_VER = '1.5.44';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
+  var NA_VER = '1.5.45';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -338,7 +338,7 @@
     ['abbau', 'Abbau', ['erz', 'seil', 'werkzeug', 'laderaum', 'hacker']],
     ['handel', 'Handel', ['preise']],
     ['ups', 'Upgrades', ['skills', 'toolUps', 'gunUps', 'chargeUps', 'waffen', 'drohnen']],
-    ['koop', 'Koop', ['koop', 'raus', 'stimmen', 'koopSchlag']],
+    ['koop', 'Koop', ['koop', 'crewNach', 'raus', 'stimmen', 'koopSchlag']],
     ['rank', 'Rangliste', ['tag', 'rangAlle', 'rangWerKurz']],
     ['wer', 'Wer ist wer', ['rangWer']],
     ['mehr', 'Mehr', ['tasten', 'kombi', 'putzen', 'frei', 'erfolge']]
@@ -357,7 +357,7 @@
     seil: 'beide', erz: 'beide', werkzeug: 'beide', hacker: 'beide', preise: 'lokal',
     waffen: 'beide', drohnen: 'beide', skills: 'beide', toolUps: 'beide',
     gunUps: 'beide', chargeUps: 'beide', koop: 'beide', stimmen: 'beide',
-    koopSchlag: 'beide', raus: 'host', tag: 'host', rangAlle: 'lokal',
+    koopSchlag: 'beide', crewNach: 'beide', raus: 'host', tag: 'host', rangAlle: 'lokal',
     tasten: 'beide', kombi: 'beide', putzen: 'host', frei: 'lokal', erfolge: 'lokal',
     rangWer: 'lokal', rangWerKurz: 'lokal'
   };
@@ -833,6 +833,67 @@ function wacheTick() {
     schritt();
     geldTimer = setInterval(schritt, 5200);
     return { ok: true, text: 'Läuft: 1000 Einheiten alle 5 Sekunden in die gemeinsame Kasse (mehr nimmt das Spiel von einem Gast nicht an).' };
+  }
+
+  // ---- Spaeter zur Crew: von der Raumstation auf den Asteroiden (1.5.45) ----
+  // Im Koop startet die Crew die Schicht, man selbst bleibt im Hub zurueck (das
+  // Spiel nennt das "away"). Der normale Weg zurueck steckt im Rueckruf-Objekt
+  // der Koop-Verwaltung: game().coop.game.startShift(). Es macht genau das, was
+  // auch der Spiel-Knopf tut: ist man im Hub, wird der eigene Run gestartet und
+  // man steht am Lander. Fuer die Crew ist man danach ein normaler Mitspieler
+  // (place 'rock') - sie sieht dich also.
+  var ZU_CREW_AT = 0;
+  function koopRueckrufe() {
+    var g = game();
+    return (g && g.coop && g.coop.game) || null;
+  }
+  function shiftLaeuft() {
+    var g = game();
+    if (!g || !g.coop) return false;
+    if (get(function () { return g.coop.hostShift; }) === 'run') return true;
+    try { if (typeof g.crewOnRock === 'function') return !!g.crewOnRock(); } catch (e) {}
+    return false;
+  }
+  function crewLage() {
+    var g = game();
+    if (!g || !g.state) return 'Kein Spielstand geladen.';
+    if (!g.coop || !get(function () { return g.coop.crewed; })) return 'Du bist nicht in einer Koop-Sitzung.';
+    var phase = String(get(function () { return g.phase; }) || '?');
+    var wo = phase === 'hub' ? 'in der Raumstation' : phase === 'run' ? 'auf dem Asteroiden' : 'im ' + phase + '-Bildschirm';
+    return 'Du bist ' + wo + ' · Schicht läuft: ' + (shiftLaeuft() ? 'ja, die Crew ist auf dem Asteroiden' : 'nein');
+  }
+  function zuCrew(fertig) {
+    fertig = fertig || function () {};
+    var g = game();
+    if (!g || !g.state) { fertig('Kein Spielstand geladen.', false); return; }
+    var cb = koopRueckrufe();
+    if (!cb || typeof cb.startShift !== 'function') { fertig('Die Koop-Bruecke des Spiels ist nicht erreichbar.', false); return; }
+    var phase = String(get(function () { return g.phase; }) || '');
+    if (phase === 'run') { fertig('Du bist schon auf dem Asteroiden.', true); return; }
+    if (phase !== 'hub') { fertig('Das geht nur in der Raumstation (du bist gerade im ' + phase + '-Bildschirm).', false); return; }
+    if (!shiftLaeuft()) { fertig('Es laeuft gerade keine Schicht - die Crew ist nicht auf dem Asteroiden.', false); return; }
+    try {
+      cb.startShift();
+      used = true;
+      fertig('Du fliegst hinterher - gleich stehst du beim Lander, die Crew sieht dich.', true);
+    } catch (e) {
+      fertig('Hat nicht geklappt: ' + (e && e.message ? e.message : e), false);
+    }
+  }
+  // Automatisch: sobald die Crew auf dem Asteroiden ist, selbst mitfliegen.
+  function zuCrewAuto() {
+    if (S.autoCrew !== true) return;
+    var g = game();
+    if (!g || !g.state || !g.coop) return;
+    if (!get(function () { return g.coop.crewed; })) return;
+    if (String(get(function () { return g.phase; }) || '') !== 'hub') return;
+    if (!shiftLaeuft()) return;
+    var jetzt = Date.now();
+    if (jetzt < ZU_CREW_AT) return;
+    ZU_CREW_AT = jetzt + 8000;          // nicht in einer Tour hintereinander feuern
+    var cb = koopRueckrufe();
+    if (!cb || typeof cb.startShift !== 'function') return;
+    try { cb.startShift(); toast('Crew ist gelandet - ich fliege hinterher.', true); } catch (e) {}
   }
 
   // ---- Seil (Tether) zum Lander --------------------------------------------
@@ -1667,6 +1728,29 @@ function wacheTick() {
       el('div', { class: 'sub', text: 'Nur als Host. Das Spiel wirft die Gäste wirklich aus der Sitzung (ihre Verbindung wird beendet) – genau wie der Kick-Knopf im Koop-Fenster, nur alle auf einmal. Freunde des Hosts dürfen später wieder rein, alle anderen stehen bis zum Sitzungsende auf der Sperrliste; „Alle wieder zulassen“ hebt das auf. Für Spaß unter Freunden gedacht, nicht um fremde Lobbys zu leeren.' })
     ]));
 
+    // ---- Koop: spaeter zur Crew (von der Raumstation auf den Asteroiden) ----
+    var crewMeld = el('div', { class: 'sub', text: '' });
+    function crewSag(txt, gut) { crewMeld.style.color = gut === false ? '#fca5a5' : '#86efac'; crewMeld.textContent = txt; }
+    panel.appendChild(section('crewNach', 'Koop: später zur Crew (sie fliegen ohne mich)', [
+      el('div', { class: 'row' }, [
+        el('button', { class: 'pri', text: 'JETZT ZUR CREW (auf den Asteroiden)', onclick: function () { zuCrew(crewSag); } }),
+        el('button', { text: 'Lage zeigen', onclick: function () { crewSag(crewLage(), true); } })
+      ]),
+      el('div', { class: 'row' }, [
+        (function () {
+          var box = el('input', { type: 'checkbox' });
+          box.checked = S.autoCrew === true;
+          box.addEventListener('change', function () {
+            S.autoCrew = !!box.checked; save();
+            meldung(S.autoCrew ? 'Automatisch mitfliegen ist AN: sobald die Crew auf dem Asteroiden ist, fliegst du hinterher.' : 'Automatisch mitfliegen ist AUS.', true);
+          });
+          return el('label', { class: 'tg' }, [box, el('span', { text: 'Automatisch mitfliegen, sobald die Crew gelandet ist (dann stehst du sofort beim Lander)' })]);
+        })()
+      ]),
+      crewMeld,
+      el('div', { class: 'sub', text: 'Gedacht fuer den Fall: die anderen starten die Schicht, fliegen zum Meteoriten und landen – du stehst noch in der Raumstation. Der Knopf macht genau das, was das Spiel selbst beim Mitfliegen tut: dein Run startet und du stehst am Lander. Ab dann bist du fuer die Crew ein normaler Mitspieler, sie sieht dich (auch in der Crew-Liste mit „rock“). Es wird nichts gesprungen und nichts vom Host erzwungen – wenn gerade keine Schicht laeuft, sagt das Menue es dir.' })
+    ]));
+
     // ---- Tag & Rangliste ----
     var dayIn = el('input', { type: 'number', min: '1', max: '9999', step: '1', value: String(st.day) });
     var lageOut = el('div', { class: 'sub', text: '' });
@@ -2467,6 +2551,7 @@ function wacheTick() {
       if (now - lastTick > 2000) { lastTick = now; try { g.refreshHub && g.refreshHub(); } catch (e) {} }
     }
     if (S.blockAch && (used || anyCheatOn()) && g.achievements) g.achievements.held = true;
+    zuCrewAuto();
     wacheTick();
     try { if (typeof globalThis.__naWerTick === 'function') globalThis.__naWerTick(); } catch (e) {}
   }
