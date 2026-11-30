@@ -370,3 +370,13 @@ dahinter bjustincobb Tag 6.
 - Bau: NoAsteroids-Cheat.asarpatch.json 139.436 Bytes; in app.asar eingespielt (678.228.832 Bytes; Version 1.5.36, Marker 1, Haken 1x, naBlast 2x, 0 Zeichen >127).
 - Offen: na_rangtest.js laufen lassen; katalog.json auf 1.5.36 (URL mit KURZEM Commit-SHA, na_url_1530.py); git commit+push; zustand.json; Live-Test durch Master.
 - Danach: im Koop-Modus nur wirklich funktionierende Funktionen zeigen (Offline alles), anschliessend neue Mod im Mod Manager.
+  
+## 1.5.38 - Koop-Kennzeichnung im Menue  
+  
+- Jede Karte traegt jetzt eine Plakette, was im Koop wirklich ankommt: "Koop ok" (wirkt fuer alle / bei dir), "nur du" (nur eigenes Spiel), "nur Host" (als Gast ohne Wirkung), "nur Solo". Offline bleiben die Plaketten neutral.  
+- Als Gast erscheint in Karten ohne Wirkung ein roter Hinweis oben (z. B. "das darf nur der Host").  
+- Tabelle KOOP_ART in nacheat.js - dort je Sektion aendern, falls sich etwas anderes ergibt.  
+- bauen.py nimmt die Version jetzt aus NA_VER in nacheat.js (vorher blieb der Standard 1.4.0 stehen - daher kam die falsche Spec-Version).  
+- WICHTIG 30.11.2026: Steam hat No Asteroids auf 1.0.12 aktualisiert und dabei die app.asar ersetzt (Cheat war weg). 1.5.38 neu eingespielt: 547.467.449 Bytes, Integritaetspruefung 748 Dateien ohne Fehler, Marker 1, Haken 1x, naBlast 2x.  
+- Dazu im Mod-Manager: schreibeAsar packt die asar jetzt sauber neu (kein Ballast mehr). Vorher blieb jede alte Fassung der gepatchten Dateien im Archiv - die asar wuchs pro Einspielen um ~7,4 MB.  
+  

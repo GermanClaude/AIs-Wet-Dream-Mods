@@ -5,9 +5,20 @@
 # Update in der App auch dann, wenn die Mod vorher per Skript eingespielt wurde.
 import json, sys, io, os
 
-VERSION = sys.argv[2] if len(sys.argv) > 2 else '1.4.0'
 BASE = r'C:\Users\legen\Desktop\workspace\awd-mods\quellen\no-asteroids'
 ziel_datei = sys.argv[1] if len(sys.argv) > 1 else os.path.join(BASE, 'NoAsteroids-Cheat.asarpatch.json')
+
+# Version kommt aus nacheat.js (NA_VER), damit Spec und Menue nie auseinanderlaufen.
+# Nur wenn dort nichts steht, gilt argv[2].
+import re as _re
+_js = io.open(os.path.join(BASE, 'nacheat.js'), encoding='utf-8').read()
+_m = _re.search(r"var NA_VER\s*=\s*'([0-9.]+)'", _js)
+if len(sys.argv) > 2:
+    VERSION = sys.argv[2]
+elif _m:
+    VERSION = _m.group(1)
+else:
+    raise SystemExit('Version nicht gefunden: NA_VER in nacheat.js fehlt')
 
 menue = io.open(os.path.join(BASE, 'nacheat.js'), encoding='utf-8').read()
 if '</script' in menue:

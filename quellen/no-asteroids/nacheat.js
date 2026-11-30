@@ -66,7 +66,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
-  var NA_VER = '1.5.37';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
+  var NA_VER = '1.5.38';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -312,6 +312,11 @@
     'border-bottom:1px solid #16243a;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.5}' +
     '#nacheat,#nacheat *{font-family:"Segoe UI Variable Text","Segoe UI",Tahoma,"Noto Sans",system-ui,sans-serif !important;' +
     'font-feature-settings:"liga" 1,"calt" 1;text-rendering:optimizeLegibility}' +
+    '#nacheat .kb{margin-left:8px;padding:2px 8px;border-radius:9px;font-size:.7em;font-weight:700;letter-spacing:.02em;vertical-align:2px;border:1px solid #2b4564;background:#12202f;color:#8fb6d8}' +
+    '#nacheat .kb.ok{background:#14351f;border-color:#2c6b3d;color:#8ce6a4}' +
+    '#nacheat .kb.teil{background:#3a2f12;border-color:#7a6320;color:#f0cf7a}' +
+    '#nacheat .kb.nein{background:#3a1616;border-color:#7a2a2a;color:#f0a0a0}' +
+    '#nacheat .nahin{margin:0 0 9px;padding:7px 10px;border-radius:8px;background:#3a1616;border:1px solid #7a2a2a;color:#f0b0b0;font-size:.86em}' +
     '#nacheat button,#nacheat .pct,#nacheat .lv{font-variant-numeric:tabular-nums}';
   var panel = null;
   var NA_MELD = '', NA_MELD_GUT = true; // letzte Meldung ueberlebt das Neuzeichnen
@@ -341,6 +346,27 @@
   TABS.forEach(function (t) { t[2].forEach(function (id) { SEC_ZU[id] = t[0]; }); });
   var TABBOX = null;
 
+  // ---- Koop-Kennzeichnung je Sektion (1.5.38) -----------------------------
+  // Sagt ehrlich, was im Koop wirklich ankommt: 'beide' = wirkt als Host fuer die
+  // Crew und als Gast bei dir, 'lokal' = nur dein eigenes Spiel, 'host' = nur der
+  // Host, 'solo' = nur ohne Koop sinnvoll. Offline ist alles erlaubt - dann bleibt
+  // die Plakette neutral.
+  var KOOP_ART = {
+    status: 'beide', alles: 'lokal', geld: 'host', leben: 'beide', laderaum: 'beide',
+    seil: 'beide', erz: 'beide', werkzeug: 'beide', hacker: 'beide', preise: 'lokal',
+    waffen: 'beide', drohnen: 'beide', skills: 'beide', toolUps: 'beide',
+    gunUps: 'beide', chargeUps: 'beide', koop: 'beide', stimmen: 'beide',
+    koopSchlag: 'beide', raus: 'host', tag: 'host', rangAlle: 'lokal',
+    tasten: 'beide', kombi: 'beide', putzen: 'host', frei: 'lokal', erfolge: 'lokal'
+  };
+  var KOOP_TXT = {
+    beide: 'Im Koop wirksam: als Host fuer die ganze Crew, als Gast bei dir selbst.',
+    lokal: 'Im Koop wirkt das nur auf deinem eigenen Spiel - die anderen sehen es nicht.',
+    host: 'Im Koop nur als Host wirksam. Als Gast passiert nichts.',
+    solo: 'Nur ohne Koop sinnvoll.'
+  };
+  var KOOP_KURZ = { beide: 'Koop ok', lokal: 'nur du', host: 'nur Host', solo: 'nur Solo' };
+
   function section(id, title, body) {
     var box = TABBOX ? TABBOX[SEC_ZU[id] || 'mehr'] : null;
     // 1.5.37: jede Sektion ist eine Karte; die Titelzeile klappt sie ein und aus.
@@ -349,7 +375,18 @@
     var inhalt = el('div', { class: 'scb' }, body);
     if (zu) inhalt.hidden = true;
     var kar = el('span', { class: 'kar' + (zu ? ' zu' : ''), text: '\u25BE' });
-    var kopf = el('h3', { class: zu ? 'zu' : '', title: 'ein-/ausklappen' }, [kar, el('span', { text: title })]);
+    var art = KOOP_ART[id] || 'lokal';
+    var kbKlasse = 'kb';
+    if (online()) kbKlasse += (art === 'beide' ? ' ok' : ' nein');
+    else if (art !== 'beide') kbKlasse += ' teil';
+    var kb = el('span', { class: kbKlasse, text: KOOP_KURZ[art] || 'nur du', title: KOOP_TXT[art] || '' });
+    var kopf = el('h3', { class: zu ? 'zu' : '', title: 'ein-/ausklappen' }, [kar, el('span', { text: title }), kb]);
+    if (istGast() && art === 'host') {
+      inhalt.insertBefore(el('div', { class: 'nahin', text: 'Als Gast ohne Wirkung: das darf nur der Host.' }), inhalt.firstChild);
+    }
+    if (istGast() && art === 'lokal') {
+      inhalt.insertBefore(el('div', { class: 'nahin', text: 'Wirkt im Koop nur bei dir selbst - die Crew sieht davon nichts.' }), inhalt.firstChild);
+    }
     kopf.addEventListener('click', function () {
       if (!S.zu) S.zu = {};
       if (S.zu[id]) delete S.zu[id]; else S.zu[id] = 1;
