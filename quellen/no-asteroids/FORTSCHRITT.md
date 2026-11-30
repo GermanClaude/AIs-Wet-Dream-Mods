@@ -647,3 +647,48 @@ Katalog 1.5.50 (URL Commit `37c3138`, Download geprüft, Bytes/SHA identisch),
 Manager-Zustand 1.5.50.
 Offen: Live-Test bei Master (Spiel neu starten → Reiter „Wer ist wer“ ohne Partie und
 in einer Runde ansehen).
+
+## 1.5.51 – Rang-Wächter als Dauerläufer (Platz 1 bleibt)
+
+Wunsch von Master: dauerhaft auf Platz 1 stehen, auch wenn das Menü zu ist – er wurde
+immer wieder „runtergeworfen“.
+
+Gefundene Ursachen:
+- `wacheTick()` hing an `tick()`, und `tick()` steigt ohne Spielstand aus (`if (!g || !g.state) return`).
+  Im Hauptmenü und beim Laden wurde also **nichts** gesichert. Nach jedem Neustart stand er
+  erstmal nicht auf Platz 1 – je nachdem, wie schnell er eine Partie startete.
+- `wacheJetzt()` brach ohne Spielstand komplett ab (`toast('erst eine Partie starten')`).
+- Standard waren nur **zwei** Zeiträume (Gesamt + Heute). „Heute“/„Woche“/„Monat“ sind
+  eigene Steam-Listen und laufen leer – wer nur Gesamt schreibt, sieht in der Tagesliste
+  nach Mitternacht wieder jemand anderen und denkt, er sei rausgeflogen.
+- Erster Lauf erst 10 s nach Start, danach alle 120 s.
+
+Neu:
+- Eigener Takt: `setInterval(wacheTick, 5000)` auf Modulebene, **ohne** Spielstandsprüfung.
+  Erster Sicherungslauf 5 s nach dem Programmstart (Hauptmenü genügt), danach alle 60 s
+  (einstellbar 30/60/120/300/600 s, `S.wacheSek`, Minimum 30).
+- `wacheJetzt()` braucht keine Partie mehr – `jahr` kommt aus dem Spielstand, sonst Jahr 1.
+- `wacheZeitraeume()`: Standard jetzt **alle vier** Listen (`all`, `today`, `week`, `month`);
+  der Haken heißt umgedreht „Nur Gesamt und Heute prüfen“ (`S.wacheZeit = 'kurz'`).
+- Standzeile nennt die Uhrzeit der Sicherung (`.gesichert um HH:MM`) und macht danach eine
+  Gegenprobe über `top('days','world')` (Platz 1 + eigener Platz).
+- Menü: Knopf „Jetzt sichern“, Takt-Auswahl, neuer Erklärtext (Dauerläufer, wirkt auch
+  im Hauptmenü).
+- `globalThis.__naWacheTick` für die Diagnose.
+
+Wichtig für Master (ehrlich): Steam nimmt Ranglisten-Einträge **nur aus dem laufenden Spiel**
+an – ohne Spielprozess kann nichts geschrieben werden. Einmal geschrieben bleibt der Wert
+aber dauerhaft auf Steam (KEEP_BEST behält immer den besseren Wert; schlechtere Einträge
+können ihn nicht kaputtmachen). Weg ist er nur, wenn Valve/der Entwickler ihn löscht – dann
+setzt ihn der Wächter beim nächsten Spielstart nach 5 s wieder.
+
+Prüfung (headless, `workspace/na_wachetest_1551.js`): 24 Prüfungen, u. a. Lauf **ohne**
+Partie, Schreiben in Gesamt/Heute/Woche/Monat, Spielzeit exakt 1800 s, Abschlusstag 1,
+28 Einträge (7 Kategorien × 4 Zeiträume), flush, Standzeile mit Uhrzeit, 5-s-Start,
+Takt, AUS-Schalter → `ALLES IN ORDNUNG`. Wer-Test (1.5.50) weiterhin `ALLES IN ORDNUNG`.
+
+Bau: `na_jscheck.py` OK, `node --check` OK, Patch 200.842 Bytes,
+SHA `66d99ca3…c540e`, `app.asar` 520.576.031 Bytes, Gegenprobe „Version 1.5.51,
+Marker 1, Haken 1x, naBlast 2x“, preload/main/boardProcess Syntax ok.
+Katalog 1.5.51 (URL Commit `ca6c9e9`, Download geprüft), Manager-Zustand 1.5.51.
+Offen: Live-Test bei Master (Spiel neu starten, 10 s warten, im Hauptmenü prüfen).
