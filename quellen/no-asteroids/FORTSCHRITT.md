@@ -493,3 +493,38 @@ dahinter bjustincobb Tag 6.
 - Offen: Live-Test durch Master (Spiel neu starten, Koop → „Später zur Crew“).
   Ehrlich dazu: ob der Host das Mitfliegen mitten in der Schicht immer durchlässt, zeigt
   erst der Test – technisch ist es der normale Spielweg.
+
+## 1.5.46 – „Was als Gast geht (Gast-Paket)“ (2026-11-30)
+
+Ziel von Master: Cheats, die auch ein Gast praktisch anwenden kann – und die dann
+wirklich etwas tun. Im Spielcode geprüft: der Host führt den Spielstand und schickt
+ihn dem Gast laufend als Änderungen (State-Sync); Befehle von Gästen laufen über
+eine Whitelist (`allowed()`: `host`-Befehle gar nicht, `spends`-Befehle nur bei
+Kassen-Policy `all`/`friends`). Was lokal beim Gast rechnet, bleibt also wirksam –
+alles andere wird vom Host überschrieben.
+
+Neu:
+- Sektion `gast` („Koop: was als Gast geht (Gast-Paket)“) im Reiter Koop, Koop-Plakette
+  `lokal` (mit dem vorhandenen Hinweis „wirkt nur bei dir“).
+- Knopf „GAST-PAKET AN“ setzt: `S.gastHalt`, `S.inf`, `S.laderaum`, `S.luft`,
+  `S.reichweite` (mit `S.koopSicher`), `S.lokal = true`. „Gast-Paket aus“ stellt zurück.
+- Einzel-Schalter für: Werte halten, Geld voll, Laderaum, Luft, Käufe lokal.
+- Knöpfe: „SOFORT ZUM LANDER“, „Seil unbegrenzt“, „Lage zeigen“.
+- Neue Funktion `gastHalten()`: hängt in `tick()` (4×/s) und zieht bei `istGast()`
+  Werkzeuge, Fähigkeiten, Werkzeug-/Geschütz-/Spreng-Upgrades, Drohnen wieder auf Max –
+  sonst überschreibt der Host-Sync sie sofort. `gastLage()` beschreibt die Rolle.
+- `allesAus()` und `anyCheatOn()` um `gastHalt` ergänzt, Statuskarte zeigt „Gast-Paket:
+  Werte halten“.
+- Ehrlich im Menü benannt, was als Gast NICHT geht: Tag/Sieg, Asteroid leeren,
+  gemeinsame Kasse (nur 1000 alle 5 s), Crew-Upgrades/Geschütze.
+
+Bau und Einspielen:
+- `na_jscheck.py` = OK; `bauen.py` -> `NoAsteroids-Cheat.asarpatch.json`, 189.279 Bytes,
+  SHA256 `fe0fc038…e3107`.
+- `node na_patch_1512.js` -> `app.asar` 547.504.088 Bytes, Gegenprobe
+  „Version 1.5.46, Marker 1, Haken 1x, naBlast 2x“.
+- Katalog auf 1.5.46 (`na_release_1546.py`), URL danach per `na_url_1530.py` mit
+  kurzem Commit-SHA.
+
+Offen: Live-Test durch Master (Spiel neu starten). Erwartung: als Gast hält das
+Gast-Paket Geld und Upgrades sichtbar oben, die Crew sieht davon nichts.

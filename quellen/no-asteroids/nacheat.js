@@ -62,11 +62,11 @@
   globalThis.__naCheatLoaded = true;
 
   var KEY = 'na-cheat-v1';
-  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, luft: false, laderaum: false, laderaumGroesse: 1000000, reichweite: false, reichFaktor: 100, radiusFaktor: 4, wuchtFaktor: 5, free: false, inf: false, infAmount: 100000000, blockAch: true, lokal: true, walletAll: false, wache: true, wacheSek: 120 };
+  var S = { pct: {}, blast: {}, drohnen: {}, sprayTurbo: false, luft: false, laderaum: false, laderaumGroesse: 1000000, reichweite: false, reichFaktor: 100, radiusFaktor: 4, wuchtFaktor: 5, free: false, inf: false, infAmount: 100000000, blockAch: true, lokal: true, walletAll: false, wache: true, wacheSek: 120, gastHalt: false };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
-  var NA_VER = '1.5.45';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
+  var NA_VER = '1.5.46';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -117,7 +117,7 @@
     });
   }
   function anyCheatOn() {
-    if (S.free || S.inf || S.sprayTurbo || S.luft || S.laderaum || S.reichweite) return true;
+    if (S.free || S.inf || S.sprayTurbo || S.luft || S.laderaum || S.reichweite || S.gastHalt) return true;
     for (var k in S.pct) if (S.pct[k]) return true;
     for (var dn in S.drohnen) if (S.drohnen[dn] > 0) return true;
     for (var b in S.blast) if (S.blast[b] && (S.blast[b].r > 1 || S.blast[b].p > 1)) return true;
@@ -338,7 +338,7 @@
     ['abbau', 'Abbau', ['erz', 'seil', 'werkzeug', 'laderaum', 'hacker']],
     ['handel', 'Handel', ['preise']],
     ['ups', 'Upgrades', ['skills', 'toolUps', 'gunUps', 'chargeUps', 'waffen', 'drohnen']],
-    ['koop', 'Koop', ['koop', 'crewNach', 'raus', 'stimmen', 'koopSchlag']],
+    ['koop', 'Koop', ['koop', 'gast', 'crewNach', 'raus', 'stimmen', 'koopSchlag']],
     ['rank', 'Rangliste', ['tag', 'rangAlle', 'rangWerKurz']],
     ['wer', 'Wer ist wer', ['rangWer']],
     ['mehr', 'Mehr', ['tasten', 'kombi', 'putzen', 'frei', 'erfolge']]
@@ -356,7 +356,7 @@
     status: 'beide', alles: 'lokal', geld: 'host', leben: 'beide', laderaum: 'beide',
     seil: 'beide', erz: 'beide', werkzeug: 'beide', hacker: 'beide', preise: 'lokal',
     waffen: 'beide', drohnen: 'beide', skills: 'beide', toolUps: 'beide',
-    gunUps: 'beide', chargeUps: 'beide', koop: 'beide', stimmen: 'beide',
+    gunUps: 'beide', chargeUps: 'beide', koop: 'beide', gast: 'lokal', stimmen: 'beide',
     koopSchlag: 'beide', crewNach: 'beide', raus: 'host', tag: 'host', rangAlle: 'lokal',
     tasten: 'beide', kombi: 'beide', putzen: 'host', frei: 'lokal', erfolge: 'lokal',
     rangWer: 'lokal', rangWerKurz: 'lokal'
@@ -1164,6 +1164,7 @@ function wacheTick() {
       if (S.laderaum) chip('Laderaum ' + fmt(S.laderaumGroesse || LADER_STD) + ' m³');
       if (S.reichweite) chip('Reichweite ×' + (S.reichFaktor || 1) + ' · Radius ×' + (S.radiusFaktor || 1) + ' · Wucht ×' + (S.wuchtFaktor || 1));
       if (S.seil) chip('Seil unbegrenzt');
+      if (S.gastHalt) chip('Gast-Paket: Werte halten');
       if (S.erzAuto) chip('Erz in einem Treffer');
       if (S.wache !== false) chip('Rang-Wächter');
       if (S.stumm) chip('Mikro stumm');
@@ -1634,6 +1635,64 @@ function wacheTick() {
       ]),
       pwMeld
     ].concat(pwRows.length ? pwRows : [el('div', { class: 'sub', text: 'Noch kein Passwort gemerkt. Sobald du einer Passwort-Sitzung beitrittst, wird es automatisch gemerkt (Feld verlassen oder auf Beitreten klicken).' }), el('div', { class: 'sub', text: 'Gespeichert wird nur auf diesem PC (localStorage des Spiels), für andere unsichtbar.' })])));
+
+    // ---- Koop: was als Gast wirklich geht (1.5.46) ----
+    // Der Host fuehrt den Spielstand; ein Gast bekommt ihn laufend kopiert. Alles, was
+    // nur in deiner Kopie steht (Geld, Werkzeuge, Upgrades, Laderaum, Luft, Seil,
+    // Reichweite bis zur Host-Grenze), laesst sich hier jeden Moment wieder setzen.
+    // Was der Host entscheidet (Tag, Asteroid, gemeinsame Kasse, Crew-Upgrades), bleibt
+    // ihm vorbehalten - das steht ehrlich darunter.
+    var gastMeld = el('div', { class: 'sub', text: '' });
+    function gastSag(t, gut) { gastMeld.style.color = gut === false ? '#fca5a5' : '#86efac'; gastMeld.textContent = t; }
+    function gastPaketAn(an) {
+      S.gastHalt = !!an; S.inf = !!an; S.laderaum = !!an; S.luft = !!an;
+      S.lokal = true;
+      if (an) { S.reichweite = true; S.koopSicher = true; } else { S.reichweite = false; }
+      save(); used = true;
+      try { apply(true); } catch (e) {}
+      try { laderaumHalten(); } catch (e) {}
+      try { gastHalten(); } catch (e) {}
+      gastSag(an
+        ? 'Gast-Paket an: Geld voll, Werkzeuge und Upgrades auf Max werden bei dir gehalten, Laderaum unbegrenzt, Luft voll, Werkzeug bis an die Host-Grenze. Käufe laufen auf deinem Spielstand.'
+        : 'Gast-Paket aus – die normalen Schalter sind zurückgestellt.', true);
+      try { render(); } catch (e) {}
+    }
+    function gastSchalter(text, feld, nach) {
+      var b = el('input', { type: 'checkbox' });
+      b.checked = !!S[feld];
+      b.addEventListener('change', function () {
+        S[feld] = !!b.checked;
+        if (b.checked) used = true;
+        save();
+        if (nach) { try { nach(b.checked); } catch (e) {} }
+        render();
+      });
+      return el('label', { class: 'tg' }, [b, el('span', { text: text })]);
+    }
+    panel.appendChild(section('gast', 'Koop: was als Gast geht (Gast-Paket)', [
+      el('div', { class: 'row' }, [
+        el('button', { class: 'pri', text: 'GAST-PAKET AN', onclick: function () { gastPaketAn(true); } }),
+        el('button', { class: 'red', text: 'Gast-Paket aus', onclick: function () { gastPaketAn(false); } }),
+        el('button', { text: 'Lage zeigen', onclick: function () { gastSag(gastLage(), true); } })
+      ]),
+      gastSchalter('Werkzeuge, Fähigkeiten und Upgrades bei mir auf Max halten (der Host überschreibt sie sonst laufend)', 'gastHalt', function () { gastHalten(); }),
+      gastSchalter('Geld bei mir voll halten (Kontostand bleibt bei ' + fmt(S.infAmount) + ')', 'inf', function () { tick(); }),
+      gastSchalter('Laderaum unbegrenzt (Rucksack und Schiff)', 'laderaum', function () { laderaumHalten(); }),
+      gastSchalter('Unendlich Luft', 'luft', function () { luftHalten(); }),
+      gastSchalter('Käufe laufen auf meinem Spielstand (mit meinem Geld)', 'lokal', null),
+      el('div', { class: 'row' }, [
+        el('button', { text: 'SOFORT ZUM LANDER', onclick: function () { var r = sofortLander(); gastSag(r.text, r.ok); } }),
+        el('button', { text: 'Seil unbegrenzt', onclick: function () {
+          S.seil = !S.seil; save();
+          if (!S.seil) seilNormal(); else seilHalten();
+          gastSag(S.seil ? 'Seil reicht jetzt über den ganzen Asteroiden.' : 'Seil wieder normal.', true);
+          render();
+        } })
+      ]),
+      gastMeld,
+      el('div', { class: 'sub', text: 'Was als Gast geht: alles, was dein eigenes Spiel rechnet – Position (sofort zum Lander, Seil), Laderaum, Luft, Werkzeug-Reichweite bis zur Host-Grenze (Radius 14, Durchschlag 60, Trefferpunkt 170 m), eigene Käufe und eigene Upgrades. Der Host kopiert seinen Spielstand laufend zu dir, darum zieht das Halten die Werte viermal pro Sekunde wieder nach.' }),
+      el('div', { class: 'sub', text: 'Was als Gast NICHT geht: Tag und Sieg setzen, den Asteroiden leeren, die gemeinsame Kasse füllen (das Spiel nimmt von Gästen nur 1000 alle 5 Sekunden), Crew-Upgrades und Crew-Geschütze. Das entscheidet immer der Host – dort wirkt jede Aktion nur, wenn du selbst der Host bist.' })
+    ]));
 
     // ---- Koop: alle Stimmen gleichzeitig regeln ----
     var stimMeld = el('div', { class: 'sub', text: '' });
@@ -2333,7 +2392,7 @@ function wacheTick() {
   // ---- Alles ausschalten: ein Knopf zurueck auf normal ----
   function allesAus() {
     S.free = false; S.inf = false; S.luft = false; S.laderaum = false;
-    S.reichweite = false; S.seil = false; S.erzAuto = false; S.stumm = false; S.walletAll = false;
+    S.reichweite = false; S.seil = false; S.erzAuto = false; S.stumm = false; S.walletAll = false; S.gastHalt = false;
     S.pct = {}; S.blast = {}; S.drohnen = {};
     save();
     try { globalThis.__naStumm = false; } catch (e) {}
@@ -2493,6 +2552,44 @@ function wacheTick() {
     if (typeof r.holdCap === 'number' && r.holdCap > 0 && r.holdCap < ziel) r.holdCap = ziel;
     used = true;
   }
+  // ---- Gast-Paket: die Werte, die ein Gast wirklich halten kann (1.5.46) ----
+  // Im Koop fuehrt der Host den Spielstand und schickt laufend Aenderungen (Geld,
+  // Werkzeuge, Faehigkeiten, Upgrades). Als Gast wird so ein Wert von unserem Wert
+  // ueberschrieben - darum hier viermal pro Sekunde wieder nachziehen. Das aendert
+  // nur deine Kopie, am Spiel des Hosts und der Crew nichts.
+  function gastHaltAn() { return !!(S.gastHalt && istGast() && active()); }
+  function gastHalten() {
+    var g = game(), s = g && g.state;
+    if (!s || !gastHaltAn()) return;
+    used = true;
+    try { giveTools(); } catch (e) {}
+    var A = get(function () { return api(); }) || {};
+    [[A.skills(), s.skills], [A.toolUps(), s.toolUps], [A.gunUps(), s.gunUps], [A.chargeUps(), s.chargeUps]]
+      .forEach(function (p) {
+        var defs = get(function () { return list(p[0]); }) || [], o = p[1];
+        if (!defs.length || !o) return;
+        defs.forEach(function (d) {
+          var m = Number(d.max);
+          if (isFinite(m) && o[d.id] !== m) o[d.id] = m;
+        });
+      });
+    var dr = get(function () { return A.drones(); }) || {};
+    Object.keys(dr).forEach(function (id) {
+      if ((s.drones || []).indexOf(id) < 0) { try { giveDrone(id); } catch (e) {} }
+    });
+  }
+  function gastLage() {
+    var g = game();
+    var rolle = istGast() ? 'Gast' : (online(g) ? 'Host' : 'solo (kein Koop)');
+    var teile = ['Du bist ' + rolle + '.'];
+    if (!istGast()) {
+      teile.push('Das Gast-Paket ist nur fuer Gäste gedacht - als Host wirken die normalen Sektionen fuer die ganze Crew.');
+    } else {
+      teile.push('An: ' + ([S.gastHalt ? 'Werkzeuge/Upgrades halten' : '', S.inf ? 'Geld voll' : '', S.laderaum ? 'Laderaum' : '',
+        S.luft ? 'Luft' : '', S.reichweite ? 'Reichweite (bis Host-Grenze)' : ''].filter(Boolean).join(', ') || 'nichts'));
+    }
+    return teile.join(' ');
+  }
   (function schleife() { try { luftHalten(); laderaumHalten(); } catch (e) {} requestAnimationFrame(schleife); })();
 
   // ---- Koop: Passwoerter merken und automatisch eintragen ----
@@ -2544,6 +2641,7 @@ function wacheTick() {
     if (S.seil) seilHalten();
     if (S.sprayTurbo || basis) sprayTurbo(!!S.sprayTurbo);
     if (istGast()) lokalPatch();
+    if (S.gastHalt) gastHalten();
     if (S.walletAll) kasseAlle();
     if (S.inf && g.state.credits < S.infAmount) {
       g.state.credits = S.infAmount; used = true;
