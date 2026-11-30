@@ -66,7 +66,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
-  var NA_VER = '1.5.41';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
+  var NA_VER = '1.5.42';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -1749,47 +1749,125 @@ function wacheTick() {
         nachweisAlle(r.liste).then(function (n) { if (n) rangMeldung('Eingetragen: ' + r.text + '.' + n, true); });
       });
     }
-    // ---- Wer ist Platz 1? Steam-ID und Profil-Link zu einem Ranglisten-Eintrag (1.5.39) ----
-  // Die Rangliste liefert je Zeile {id, name, score, rank} - id ist die SteamID64.
-  // Damit laesst sich der Spieler eindeutig finden (Name allein ist nicht eindeutig).
-  var werLinks = [];
+    // ---- Wer ist wer: alle Ranglisten live, in der aktuellen Reihenfolge (1.5.42) ----
+  // Je Kategorie fragt die Karte die echte Weltliste bei Steam ab (b.top) und zeigt sie
+  // in genau der Reihenfolge, die Steam gerade hat - mit Name, Wert, SteamID64 und Profil-Link.
+  // Wer aufsteigt (z.B. auf Platz 1), steht nach der naechsten Aktualisierung auch oben.
+  // Aktualisiert automatisch alle 30 s, solange das Menue offen ist, und auf Knopfdruck.
+  var WER_KAT = [
+    { id: 'days', name: 'Abschlusstag solo', art: 'tag' },
+    { id: 'crew4', name: 'Abschlusstag Crew 2-4', art: 'tag' },
+    { id: 'crew8', name: 'Abschlusstag Crew 5-8', art: 'tag' },
+    { id: 'time', name: 'Spielzeit (weniger = besser)', art: 'zeit' },
+    { id: 'shift', name: 'Beste Schicht (mehr = besser)', art: 'm3' },
+    { id: 'snake', name: 'Kantine Snake', art: 'zahl' },
+    { id: 'rocks', name: 'Kantine Rocks', art: 'zahl' }
+  ];
+  var WER_SEK = 30;
   var werOut = el('div', { class: 'meld', text: 'noch nicht geladen' });
+  var werStandZeile = el('div', { class: 'sub', text: 'Stand: -' });
+  var werLinks = [];
+  var werLaeuft = false, werTimer = null;
+
+  function werWertText(art, wert) {
+    var n = Math.round(Number(wert) || 0);
+    if (art === 'tag') return 'Tag ' + n;
+    if (art === 'zeit') return fmt(n) + ' s (' + Math.floor(n / 60) + ' min)';
+    if (art === 'm3') return fmt(n) + ' m³';
+    return fmt(n);
+  }
+  function werIdText(id) {
+    var sid = (id === undefined || id === null) ? '' : String(id);
+    return /^7656\d{13}$/.test(sid) ? sid : '';
+  }
   function werKopieren() {
-    if (!werLinks.length) { meldung('Erst die Weltliste holen.', false); return; }
+    if (!werLinks.length) { meldung('Erst die Listen laden.', false); return; }
     var txt = werLinks.join('\n');
     try {
       navigator.clipboard.writeText(txt).then(function () {
-        meldung('Profil-Links kopiert.');
-      }, function () { meldung('Kopieren ging nicht - die Links stehen im Menue.', false); });
-    } catch (e) { meldung('Kopieren ging nicht - die Links stehen im Menue.', false); }
+        meldung('Alle Einträge mit SteamIDs kopiert.');
+      }, function () { meldung('Kopieren ging nicht - die Daten stehen im Menü.', false); });
+    } catch (e) { meldung('Kopieren ging nicht - die Daten stehen im Menü.', false); }
   }
-  function werHolen() {
+  function werLaden(leise) {
+    if (werLaeuft) return;
     var b = steamBoards();
-    if (!b || typeof b.top !== 'function') { werOut.textContent = 'Keine Steam-Bruecke gefunden.'; return; }
-    var kennung = boardKennung('days');
-    werOut.textContent = 'lade ...';
-    Promise.resolve(b.top(kennung, 'world')).then(function (t) {
-      var rows = (t && t.rows) || [];
-      if (!rows.length) { werOut.textContent = 'Keine Eintraege gefunden.'; return; }
-      werLinks = [];
+    if (!b || typeof b.top !== 'function') { werOut.textContent = 'Keine Steam-Brücke gefunden (nicht angemeldet?).'; return; }
+    werLaeuft = true;
+    if (!leise) werOut.textContent = 'lade …';
+    var g = game(), jahr = (g && g.state && g.state.year) || 1;
+    var fragen = [];
+    WER_KAT.forEach(function (k) {
+      fragen.push({ k: k, id: k.id, jahr: 1, titel: k.name });
+      if (jahr > 1 && k.id !== 'snake' && k.id !== 'rocks') {
+        fragen.push({ k: k, id: boardKennung(k.id), jahr: jahr, titel: k.name + ' (Jahr ' + jahr + ')' });
+      }
+    });
+    Promise.all(fragen.map(function (f) {
+      return Promise.resolve(b.top(f.id, 'world')).then(function (t) { f.t = t; }).catch(function () { f.t = null; });
+    })).then(function () {
+      werLaeuft = false;
       werOut.textContent = '';
-      rows.forEach(function (r) {
-        var sid = r.id === undefined || r.id === null ? '' : String(r.id);
-        var echteId = /^7656\d{13}$/.test(sid);
-        var text = (r.rank ? r.rank + '. ' : '') + (r.name || '?') + ' - Tag ' + r.score;
-        werLinks.push(text + (echteId ? ' - https://steamcommunity.com/profiles/' + sid : ' - (keine Steam-ID)'));
-        werOut.appendChild(el('div', { class: 'meld', text: text + (echteId ? '  |  SteamID ' + sid : '  |  keine ID geliefert') }));
+      werLinks = [];
+      var zeilen = 0;
+      fragen.forEach(function (f) {
+        var t = f.t, rows = (t && t.rows) || [];
+        var kopf = el('div', { class: 'kopf', text: f.titel + (rows.length ? '' : ' — keine Einträge') });
+        werOut.appendChild(kopf);
+        rows.forEach(function (r) {
+          var sid = werIdText(r.id);
+          var meins = !!r.me;
+          var txt = '#' + (r.rank || '?') + '  ' + (r.name || '?') + '  ·  ' + werWertText(f.k.art, r.score) +
+            (sid ? '  ·  SteamID ' + sid : '  ·  keine SteamID') + (meins ? '  ·  DU' : '');
+          werOut.appendChild(el('div', { class: 'meld', text: txt }));
+          if (sid) werLinks.push('#' + (r.rank || '?') + '  ' + (r.name || '?') + '  ' + werWertText(f.k.art, r.score) +
+            '  https://steamcommunity.com/profiles/' + sid);
+          zeilen++;
+        });
       });
-      meldung('Weltliste geladen: ' + rows.length + ' Eintraege.');
-    }).catch(function () { werOut.textContent = 'Rangliste nicht abrufbar (evtl. offline).'; });
+      var jetzt = new Date();
+      werStandZeile.textContent = 'Stand: ' + jetzt.toLocaleTimeString('de-DE') +
+        ' · ' + zeilen + ' Einträge · aktualisiert automatisch alle ' + WER_SEK + ' s, solange das Menü offen ist';
+    }).catch(function () {
+      werLaeuft = false;
+      werOut.textContent = 'Rangliste nicht abrufbar (evtl. offline).';
+    });
   }
+  // Der Zeitpunkt liegt ausserhalb von render(), damit ein Neuzeichnen des Menues
+  // die Live-Aktualisierung nicht dauernd zuruecksetzt.
+  function werTick() {
+    if (!panel || panel.hidden) return;          // nur wenn das Menue offen ist
+    if (S.werAuto === false) return;
+    if (!steamBoards() || werLaeuft) return;
+    var jetzt = Date.now();
+    var naechste = Number(globalThis.__naWerNaechste) || 0;
+    if (!naechste) { globalThis.__naWerNaechste = jetzt + 2000; return; }   // 2 s nach dem Oeffnen
+    if (jetzt < naechste) return;
+    globalThis.__naWerNaechste = jetzt + WER_SEK * 1000;
+    werLaden(true);
+  }
+  // tick() liegt ausserhalb von render() und holt sich die jeweils aktuelle Fassung.
+  globalThis.__naWerTick = werTick;
 
-  panel.appendChild(section('rangWer', 'Wer ist Platz 1? (Steam-Profil finden)', [
+  panel.appendChild(section('rangWer', 'Wer ist wer? (alle Ranglisten live)', [
     el('div', { class: 'row' }, [
-      el('button', { class: 'pri', text: 'Weltliste holen (Name + Steam-ID)', onclick: werHolen }),
-      el('button', { text: 'Profil-Links kopieren', onclick: werKopieren })
+      el('button', { class: 'pri', text: 'Jetzt aktualisieren', onclick: function () { werLaden(false); } }),
+      el('button', { text: 'Alle mit SteamID kopieren', onclick: werKopieren })
     ]),
-    werOut
+    el('div', { class: 'row' }, [
+      (function () {
+        var box = el('input', { type: 'checkbox' });
+        box.checked = S.werAuto !== false;
+        box.addEventListener('change', function () {
+          S.werAuto = !!box.checked; save();
+          meldung(S.werAuto ? 'Live-Aktualisierung an (alle ' + WER_SEK + ' s).' : 'Live-Aktualisierung aus.', true);
+        });
+        return el('label', { class: 'tg' }, [box, el('span', { text: 'Live-Aktualisierung (alle ' + WER_SEK + ' s)' })]);
+      })()
+    ]),
+    werOut,
+    werStandZeile,
+    el('div', { class: 'sub', text: 'Zeigt je Rangliste die Reihenfolge, die Steam gerade hat – mit Name, Wert, SteamID64 und Profil-Link. Wer aufsteigt, steht nach der nächsten Aktualisierung auch oben. Namen allein sind nicht eindeutig, darum die SteamID64 (darüber findet man das Profil; ob jemand das Spiel besitzt, zeigt nur ein angemeldetes Steam im Browser).' })
   ]));
   panel.appendChild(section('rangAlle', 'Alle Ranglisten setzen (Platz 1)', [
       el('div', { class: 'row' }, [
@@ -2100,6 +2178,7 @@ function wacheTick() {
     }
     if (S.blockAch && (used || anyCheatOn()) && g.achievements) g.achievements.held = true;
     wacheTick();
+    try { if (typeof globalThis.__naWerTick === 'function') globalThis.__naWerTick(); } catch (e) {}
   }
   setInterval(tick, 250);
 
