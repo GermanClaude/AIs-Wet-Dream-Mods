@@ -66,7 +66,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
-  var NA_VER = '1.5.40';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
+  var NA_VER = '1.5.41';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -558,7 +558,12 @@
     time: [1800, 36e5], shift: [1, 5e6], snake: [1, 1e7], rocks: [1, 1e7]
   };
   function grenzen(id, wert) {
-    var g = BOARD_GRENZEN[id] || [1, 1e7];
+    // Jahreslisten heissen shift_ng1, shift_ng2 ... - dort waechst das Maximum je Jahr um 1 Mio m3.
+    var m = /_ng(\d+)$/.exec(String(id || ''));
+    var jahr = m ? Number(m[1]) + 1 : 1;
+    var basis = String(id || '').replace(/_ng\d+$/, '');
+    var g = BOARD_GRENZEN[basis] || [1, 1e7];
+    if (basis === 'shift') g = [1, 5000000 + (jahr - 1) * 1000000];
     var n = Math.round(Number(wert));
     if (!isFinite(n)) return null;
     return Math.max(g[0], Math.min(g[1], n));
@@ -637,9 +642,9 @@
     wacheStand = t;
     try { var e2 = document.getElementById('na-wache-stand'); if (e2) e2.textContent = t; } catch (e) {}
   }
-    // 1.5.40: alle Ranglisten, nicht nur der Abschlusstag.
-  // auf=true  -> kleiner ist besser (Tage, Spielzeit): Ziel = bester Anderer - 1
-  // auf=false -> groesser ist besser (Schicht, Snake, Rocks): Ziel = Hoechstwert
+    // 1.5.40: alle Ranglisten, nicht nur der Abschlusstag. 1.5.41: immer der Bestwert.
+  // auf=true  -> kleiner ist besser (Tage, Spielzeit): Ziel = k.min (Tag 1 / 1800 s)
+  // auf=false -> groesser ist besser (Schicht, Snake, Rocks): Ziel = k.max (Jahres-Hoechstwert)
   var WACHE_KAT = [
     { id: 'days', auf: true, min: 1, max: 90, name: 'Abschlusstag', schluessel: 'tage' },
     { id: 'crew4', auf: true, min: 1, max: 90, name: 'Crew 2-4', schluessel: 'crew4' },
@@ -650,16 +655,15 @@
     { id: 'rocks', auf: false, min: 1, max: 10000000, name: 'Rocks', schluessel: 'rocks' }
   ];
 
-  function wacheZiel(k, zeilen) {
-    // Was muss ich schreiben, damit ich vorn stehe? null = niemand sonst da.
-    var andere = (zeilen || []).filter(function (r) { return !r.me; });
-    if (!andere.length) return null;
-    var werte = andere.map(function (r) { return Number(r.score); }).filter(function (n) { return isFinite(n); });
-    if (!werte.length) return null;
-    if (k.auf) {
-      var bester = Math.min.apply(null, werte);
-      return Math.max(k.min, Math.min(k.max, bester - 1));
-    }
+  // 1.5.41: Der Waechter traegt nicht mehr "bester Anderer minus 1" ein (das haelt nur so lange,
+  // bis der Naechste nachzieht), sondern den BESTEN Wert, den die Liste ueberhaupt zulaesst:
+  // Tag 1 statt Tag X, Spielzeit 1800 s, beste Schicht = Jahres-Hoechstwert, Snake/Rocks 10 Mio.
+  // Besser kann niemand sein - hoechstens gleich gut. Dann ist Platz 1 geteilt.
+  // Wer den Eintrag loescht (nur Valve/der Entwickler kann das), hat nach der naechsten
+  // Pruefung des Waechters wieder denselben Wert drin.
+  function wacheZiel(k, jahr) {
+    if (k.auf) return k.min;
+    if (k.id === 'shift') return 5000000 + (Math.max(1, Number(jahr) || 1) - 1) * 1000000;
     return k.max;
   }
 
@@ -684,32 +688,35 @@
       return Promise.resolve(b.top(f.id, 'world')).then(function (t) { f.t = t; }).catch(function () { f.t = null; });
     })).then(function () {
       wacheLaeuft = false;
-      var auftrag = {}, teile = [], offen = 0;
+      var auftrag = [], teile = [];
       fragen.forEach(function (f) {
         var kuerzel = f.k.name + (f.jahr > 1 ? ' (Jahr ' + f.jahr + ')' : '');
+        var ziel = wacheZiel(f.k, f.jahr);
         var t = f.t;
-        if (!t || !t.rows || !t.rows.length) { teile.push(kuerzel + ': leer'); return; }
-        var ich = t.mine || null;
-        for (var i = 0; i < t.rows.length; i++) { if (t.rows[i].me) { ich = t.rows[i]; break; } }
-        var ziel = wacheZiel(f.k, t.rows);
-        if (ziel === null) { teile.push(kuerzel + ': niemand sonst'); return; }
+        var ich = null;
+        if (t) {
+          ich = t.mine || null;
+          for (var i = 0; i < (t.rows || []).length; i++) { if (t.rows[i].me) { ich = t.rows[i]; break; } }
+        }
         var meins = ich ? Number(ich.score) : null;
         var passt = meins !== null && (f.k.auf ? meins <= ziel : meins >= ziel);
-        if (!passt && f.jahr === 1) { auftrag[f.k.schluessel] = ziel; offen++; }
-        teile.push(kuerzel + ': ' + (passt ? 'Platz 1 ok' : (f.jahr === 1 ? 'setze ' + ziel : 'rueckstaendig')));
+        if (!passt) auftrag.push({ id: f.id, wert: ziel, name: kuerzel });
+        teile.push(kuerzel + ': ' + (passt ? 'Bestwert steht' : 'setze ' + ziel));
       });
       var kopf = 'Waechter: ' + teile.join(' · ');
-      if (!offen) { wacheText(kopf); return; }
+      if (!auftrag.length) { wacheText(kopf); return; }
       wacheText(kopf + ' · schreibe ...');
-      wertePosten(auftrag).then(function (r) {
-        if (!r.ok) {
-          wacheText(kopf + ' · NICHT geschrieben: ' + r.text);
-          if (!leise) toast('Rang-Waechter: ' + r.text, false);
-          return;
-        }
-        wacheText('Waechter: ' + r.text);
-        if (!leise) toast('Rang-Waechter: Platz 1 auf allen Listen gesichert.', true);
-      }).catch(function () { wacheText(kopf + ' · Schreiben ging nicht.'); });
+      var b2 = steamBoards(), getan = [];
+      Promise.all(auftrag.map(function (a) {
+        return Promise.resolve(b2.post(a.id, a.wert)).then(function (ok) {
+          getan.push(a.name + (ok ? ' ok' : ' abgelehnt'));
+        }).catch(function () { getan.push(a.name + ' Fehler'); });
+      })).then(function () {
+        try { if (typeof b2.flush === 'function') b2.flush(); } catch (e) {}
+        var txt = 'Waechter: ' + getan.join(' · ');
+        wacheText(txt);
+        if (!leise) toast('Rang-Waechter: Bestwert auf allen Listen gesetzt - besser kann niemand sein.', true);
+      });
     }).catch(function () { wacheLaeuft = false; wacheText('Waechter: Abfrage ging nicht.'); });
   }
 
@@ -1693,7 +1700,7 @@ function wacheTick() {
         el('button', { text: 'Lage neu lesen', onclick: function () { lageText(); render(); } })
       ]),
       el('div', { class: 'row' }, [
-        el('label', { class: 'tg' }, [wacheBox, el('span', { text: 'Rang-Wächter: bei jedem Spielstart prüfen und Platz 1 automatisch zurückholen' })]),
+        el('label', { class: 'tg' }, [wacheBox, el('span', { text: 'Rang-Wächter: setzt auf allen Listen den Bestwert (Tag 1, 1800 s, Höchst-Masse) – besser kann niemand sein, nach dem Start und alle 120 s' })]),
         el('button', { text: 'Jetzt prüfen', onclick: function () { wacheJetzt(false); } })
       ]),
       el('div', { class: 'sub', id: 'na-wache-stand', text: wacheStand }),
