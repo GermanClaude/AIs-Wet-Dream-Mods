@@ -78,7 +78,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
-  var NA_VER = '1.5.51';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
+  var NA_VER = '1.5.52';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -359,7 +359,7 @@
     ['abbau', 'Abbau', ['erz', 'seil', 'werkzeug', 'laderaum', 'hacker']],
     ['handel', 'Handel', ['preise']],
     ['ups', 'Upgrades', ['skills', 'toolUps', 'gunUps', 'chargeUps', 'waffen', 'drohnen']],
-    ['koop', 'Koop', ['koop', 'gast', 'crewNach', 'raus', 'stimmen', 'koopSchlag']],
+    ['koop', 'Koop', ['koop', 'gast', 'crewNach', 'raus', 'stimmen', 'koopSchlag', 'koopVer']],
     ['rank', 'Rangliste', ['tag', 'rangAlle', 'rangWerKurz']],
     ['wer', 'Wer ist wer', ['rangWer', 'rangVergleich', 'rangSuche']],
     ['mehr', 'Mehr', ['tasten', 'kombi', 'putzen', 'frei', 'erfolge']]
@@ -2240,6 +2240,12 @@ function wacheTick() {
       el('div', { class: 'row' }, [el('button', { text: 'Lage zeigen', onclick: function () { ksMeld.style.color = '#e2e8f0'; ksMeld.textContent = ksLage(); } })]),
       ksMeld,
       el('div', { class: 'sub', text: 'Hintergrund: Im Koop führt der Host den Asteroiden. Er prüft jeden Schlag eines Gastes (Radius, Durchschlag, Entfernung) und nimmt nur, was in diesen Grenzen liegt – größere Schläge werden still verworfen, dann gräbst du nur auf deinem eigenen Bildschirm. Als Host gibt es diese Prüfung nicht, dafür sehen dich alle sowieso.' })
+    ]));
+
+    // ---- Koop: Versionssperre aus (1.5.52) ----
+    panel.appendChild(section('koopVer', 'Koop: andere Spielversion zulassen', [
+      el('div', { class: 'sub', text: 'Schon eingebaut: Das Spiel vergleicht beim Beitreten die genaue Build-Nummer (nur 2 Builds Abstand erlaubt) und die Protokoll-Nummer der Sitzung. Beides ist hier fest abgeschaltet – du kommst in eine Sitzung, auch wenn dein Mitspieler eine andere Spielversion hat, und er in deine. Ein Schalter ist nicht nötig, die Prüfung läuft im Steam-Prozess und liest keine Menü-Einstellung.' }),
+      el('div', { class: 'sub', text: 'Meist ist das harmlos – zwischen zwei kleinen Versionen ändert sich am Netzwerk nichts. Liegen die Versionen aber WEIT auseinander (z.B. 1.0 und 1.1), kann der Koop dadurch stocken; dann lieber beide aktualisieren. Der Host braucht den Cheat dafür nicht – die Prüfung sitzt bei jedem Spieler selbst.' })
     ]));
 
     // ---- Koop: alle rauswerfen (nur Host) ----

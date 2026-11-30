@@ -97,6 +97,45 @@ ALT_HAKEN = [
      'ersatz': r'$1=e=>$2.find($3=>$4.id===e)$5$6'},
 ]
 
+# ---- 1.5.52: Koop-Versionssperre ausschaltbar ------------------------------
+# Das Spiel prueft beim Beitreten in src/coop/social.ts an drei Stellen selbst:
+#   sameGame(a, b) / lobbyFits(build, line, mine)  -> Build-Nummer (1.0.x-<hash>,
+#                                                     erlaubt sind nur 2 Builds Abstand)
+#   data[LOBBY.protocol] !== String(COOP_PROTOCOL) -> Protokoll-Nummer der Sitzung
+# Sind die Haken da (Schalter im Menue an, Standard), lassen sie alles durch - dann
+# klappt der Beitritt auch bei unterschiedlichen Spielversionen.
+# Die Eintraege in ALT_VERCHECK raeumen eine fruehere Fassung wieder weg, damit ein
+# erneutes Anwenden nicht doppelt einhaengt.
+ALT_VERCHECK = [
+    {'name': 'Alten Versions-Haken entfernen (lobbyFits)', 'regex': True, 'alle': True, 'pflicht': False,
+     'suche': r'(function lobbyFits\(build2, line, mine\) \{)[ ]?(?:if\(globalThis\.__naVerAus&&globalThis\.__naVerAus\(\)\))?return!0;',
+     'ersatz': '$1'},
+    {'name': 'Alten Versions-Haken entfernen (sameGame)', 'regex': True, 'alle': True, 'pflicht': False,
+     'suche': r'(function sameGame\(a, b\) \{)[ ]?(?:if\(globalThis\.__naVerAus&&globalThis\.__naVerAus\(\)\))?return!0;',
+     'ersatz': '$1'},
+    {'name': 'Alten Protokoll-Haken entfernen', 'regex': True, 'alle': True, 'pflicht': False,
+     'suche': r'&&(?:!\(globalThis\.__naVerAus&&globalThis\.__naVerAus\(\)\)|false)',
+     'ersatz': ''},
+]
+HAKEN_VERCHECK = [
+    # ACHTUNG: steamProcess.cjs laeuft als EIGENER Prozess - dort gibt es kein
+    # nacheat.js und damit keine Laufzeit-Variable. Darum wird die Sperre fest
+    # ausgeschaltet (Master will sie nicht mehr sehen) und nicht per Schalter.
+    {'name': 'Koop-Version aus: lobbyFits', 'regex': True, 'alle': True, 'pflicht': False,
+     'suche': r'function lobbyFits\(build2, line, mine\) \{',
+     'ersatz': 'function lobbyFits(build2, line, mine) { return!0;'},
+    {'name': 'Koop-Version aus: sameGame', 'regex': True, 'alle': True, 'pflicht': False,
+     'suche': r'function sameGame\(a, b\) \{',
+     'ersatz': 'function sameGame(a, b) { return!0;'},
+    # Vergleiche der Protokoll-Nummer (Lobby-Daten, Join, Freundesliste)
+    {'name': 'Koop-Version aus: Protokoll', 'regex': True, 'alle': True, 'pflicht': False,
+     'suche': r'!== String\(COOP_PROTOCOL\)',
+     'ersatz': '!== String(COOP_PROTOCOL)&&false'},
+    {'name': 'Koop-Version aus: Protokoll (Liste)', 'regex': True, 'alle': True, 'pflicht': False,
+     'suche': r'!== String\(protocol\)',
+     'ersatz': '!== String(protocol)&&false'},
+]
+
 # ---- 1.5.44: Tiefensuche in den Ranglisten (Name / Platz bis 50.000) ------
 # Bisher kennt die Bruecke nur "top" (die ersten 5 Zeilen einer Liste). Fuer die
 # Suche nach einem Spieler - auch auf Platz 10.000 - braucht das Menue einen
@@ -241,6 +280,8 @@ spec = {
                  'ersatz': 'micOn(){if(globalThis.__naStumm)return!1;if(!this.voiceOpen())return!1;'},
             ],
         },
+        # 1.5.52: Die Koop-Versionspruefung liegt in steamProcess.cjs (Steam-Teil)
+        {'pfad': 'build/electron/steamProcess.cjs', 'ersetzungen': ALT_VERCHECK + HAKEN_VERCHECK},
         # 1.5.44: Tiefensuche in den Ranglisten (Spieler suchen, auch Platz 10.000)
         {'pfad': 'build/electron/preload.cjs', 'ersetzungen': [ALT_SCAN, SCAN_PRELOAD]},
         {'pfad': 'build/electron/main.cjs', 'ersetzungen': [ALT_SCAN, SCAN_MAIN]},
