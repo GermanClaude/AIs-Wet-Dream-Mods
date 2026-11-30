@@ -380,3 +380,24 @@ dahinter bjustincobb Tag 6.
 - WICHTIG 30.11.2026: Steam hat No Asteroids auf 1.0.12 aktualisiert und dabei die app.asar ersetzt (Cheat war weg). 1.5.38 neu eingespielt: 547.467.449 Bytes, Integritaetspruefung 748 Dateien ohne Fehler, Marker 1, Haken 1x, naBlast 2x.  
 - Dazu im Mod-Manager: schreibeAsar packt die asar jetzt sauber neu (kein Ballast mehr). Vorher blieb jede alte Fassung der gepatchten Dateien im Archiv - die asar wuchs pro Einspielen um ~7,4 MB.  
   
+## 1.5.39 - Rangliste: Wer ist Platz 1? (Steam-Profil finden)
+
+- Neuer Abschnitt im Reiter Rangliste: "Wer ist Platz 1? (Steam-Profil finden)".
+  Knopf "Weltliste holen (Name + Steam-ID)" holt die Weltliste der aktuellen
+  Abschlusstag-Rangliste und zeigt je Zeile Platz, Name, Tag und die SteamID64,
+  dazu einen fertigen Profil-Link https://steamcommunity.com/profiles/<id>.
+  Knopf "Profil-Links kopieren" legt alle Zeilen in die Zwischenablage.
+- Grund: Ein Name in der Rangliste ist NICHT eindeutig (Anzeigename kann sich
+  aendern, es gibt mehrere gleiche). Die Ranglisten-Daten enthalten aber die
+  SteamID64. Beleg aus dem Spiel selbst: build/electron/boardProcess.cjs ->
+  rows = {id, name, score, rank}; Id wird als BigInt/SteamID64 gefuehrt,
+  personaName kommt aus SteamAPI_ISteamFriends_GetFriendPersonaName.
+- Anzeige prueft die ID auf das Muster 7656 + 13 Ziffern; passt sie nicht,
+  steht dort "(keine Steam-ID)" statt eines falschen Links.
+- Eingespielt in Spiel 1.0.12: app.asar 547.469.758 Bytes, 748 Dateien mit
+  stimmigen Pruefsummen, Marker 1, Haken 1x, naBlast 2x.
+- Katalog 1.5.39 (152.536 Bytes, sha256 e43d97de...), Commit 6fb682b,
+  URL gegen geprueft. Manager-Zustand 1.5.39.
+- WICHTIG: Die neue Karte erscheint erst nach einem Neustart des Spiels.
+- Nebenbei: Steam hat No Asteroids am 30.11. auf 1.0.12 aktualisiert und dabei
+  die app.asar ersetzt - die Mod musste neu eingespielt werden (1.5.38 -> 1.5.39).
