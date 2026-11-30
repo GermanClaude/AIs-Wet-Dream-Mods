@@ -78,7 +78,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
-  var NA_VER = '1.5.52';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
+  var NA_VER = '1.5.53';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -359,7 +359,7 @@
     ['abbau', 'Abbau', ['erz', 'seil', 'werkzeug', 'laderaum', 'hacker']],
     ['handel', 'Handel', ['preise']],
     ['ups', 'Upgrades', ['skills', 'toolUps', 'gunUps', 'chargeUps', 'waffen', 'drohnen']],
-    ['koop', 'Koop', ['koop', 'gast', 'crewNach', 'raus', 'stimmen', 'koopSchlag', 'koopVer']],
+    ['koop', 'Koop', ['koop', 'gast', 'crewNach', 'koopTele', 'raus', 'stimmen', 'koopSchlag', 'koopVer']],
     ['rank', 'Rangliste', ['tag', 'rangAlle', 'rangWerKurz']],
     ['wer', 'Wer ist wer', ['rangWer', 'rangVergleich', 'rangSuche']],
     ['mehr', 'Mehr', ['tasten', 'kombi', 'putzen', 'frei', 'erfolge']]
@@ -1995,7 +1995,7 @@ function wacheTick() {
         el('button', { text: 'Alle zurücksetzen', onclick: function () { S.tasten = {}; save(); render(); } })
       ]),
       tkMeld,
-      el('div', { class: 'sub', text: 'Standard: F4 alles geben · F6 alles putzen · F7 sofort zum Lander · F8 Sieg jetzt · F9 Tag 10 + Sieg · F10 Tag 1 + Sieg. Tag 5 + Sieg und „alle rauswerfen“ sind absichtlich ohne Taste – die legst du selbst fest.' })
+      el('div', { class: 'sub', text: 'Standard: F4 alles geben · F6 alles putzen · F7 sofort zum Lander · F8 Sieg jetzt · F9 Tag 10 + Sieg · F10 Tag 1 + Sieg. Ohne Taste (selbst festlegen): Tag 5 + Sieg, alle rauswerfen, zum nächsten Mitspieler teleportieren.' })
     ])));
 
     // ---- Kombi: eine Taste, mehrere Aktionen ----
@@ -2246,6 +2246,35 @@ function wacheTick() {
     panel.appendChild(section('koopVer', 'Koop: andere Spielversion zulassen', [
       el('div', { class: 'sub', text: 'Schon eingebaut: Das Spiel vergleicht beim Beitreten die genaue Build-Nummer (nur 2 Builds Abstand erlaubt) und die Protokoll-Nummer der Sitzung. Beides ist hier fest abgeschaltet – du kommst in eine Sitzung, auch wenn dein Mitspieler eine andere Spielversion hat, und er in deine. Ein Schalter ist nicht nötig, die Prüfung läuft im Steam-Prozess und liest keine Menü-Einstellung.' }),
       el('div', { class: 'sub', text: 'Meist ist das harmlos – zwischen zwei kleinen Versionen ändert sich am Netzwerk nichts. Liegen die Versionen aber WEIT auseinander (z.B. 1.0 und 1.1), kann der Koop dadurch stocken; dann lieber beide aktualisieren. Der Host braucht den Cheat dafür nicht – die Prüfung sitzt bei jedem Spieler selbst.' })
+    ]));
+
+    // ---- Koop: zu Mitspielern teleportieren (1.5.53) ----
+    var teleOut = el('div', { class: 'sub', text: 'Liste laden, dann „Hin“ drücken – oder Hotkey (Mehr → Tasten).' });
+    var teleRows = el('div', {});
+    function teleSag(t, gut) { teleOut.style.color = gut === false ? '#fca5a5' : '#86efac'; teleOut.textContent = t; }
+    function teleNeu() {
+      var liste = matesListe();
+      teleRows.replaceChildren();
+      if (!liste.length) {
+        teleSag('Kein Mitspieler in Sicht – die Crew muss mit dir auf dem Asteroiden sein (nicht in der Raumstation).', false);
+        return;
+      }
+      liste.forEach(function (m, i) {
+        teleRows.appendChild(el('div', { class: 'row' }, [
+          el('span', { class: 'nm', text: '#' + (i + 1) + '  ' + m.name + (m.down ? ' (liegt)' : '') + '  –  ' + Math.round(m.dist) + ' m' }),
+          el('button', { class: 'pri', text: 'Hin', onclick: function () { teleportZuMate(i, function (t, ok) { teleSag(t, ok); teleNeu(); }); } })
+        ]));
+      });
+      teleSag(liste.length + ' Mitspieler in der Nähe – nach Entfernung sortiert.', true);
+    }
+    panel.appendChild(section('koopTele', 'Koop: zu Mitspielern teleportieren', [
+      el('div', { class: 'row' }, [
+        el('button', { class: 'pri', text: 'ZUM NÄCHSTEN MITSPIELER', onclick: function () { teleportZuMate('naechster', function (t, ok) { teleSag(t, ok); teleNeu(); }); } }),
+        el('button', { text: 'Liste laden', onclick: function () { teleNeu(); } })
+      ]),
+      teleRows,
+      teleOut,
+      el('div', { class: 'sub', text: 'So funktioniert es: Das Spiel führt im Koop je Mitspieler eine Position mit (game().coop.mates). Der Knopf setzt deine eigene Position genau dorthin – mit derselben Spiel-Funktion, die auch das Landen benutzt. Oben erscheint kurz „Teleport zu <Name>“ mit einem blauen Ring, damit du siehst, dass es geklappt hat. Deine Geschwindigkeit wird dabei auf 0 gesetzt. Den Asteroiden führt weiter der Host: Was du danach abbaust, läuft normal über ihn (Gast-Grenzen bleiben). Nur Mitspieler, die mit dir auf dem Asteroiden sind, haben eine Position – wer noch in der Raumstation steht, taucht nicht auf.' })
     ]));
 
     // ---- Koop: alle rauswerfen (nur Host) ----
@@ -2968,7 +2997,7 @@ function wacheTick() {
   // S.tasten (localStorage) - ist dort nichts eingetragen, gilt der Standard.
   // Getroffen wird immer der Tastencode (e.code, z.B. "KeyG", "F7"), damit es
   // unabhaengig von SHIFT/AltGr und Tastaturlayout bleibt.
-  var TASTEN_STD = { alles: 'F4', putzen: 'F6', lander: 'F7', sieg: 'F8', tag10: 'F9', tag1: 'F10', tag5: '', raus: '' };
+  var TASTEN_STD = { alles: 'F4', putzen: 'F6', lander: 'F7', sieg: 'F8', tag10: 'F9', tag1: 'F10', tag5: '', raus: '', mate: '' };
   var TASTEN_TXT = {
     alles: 'Alles geben (Geld, Werkzeuge, Upgrades)',
     putzen: 'Alles putzen (Schiff + Lander)',
@@ -2977,7 +3006,8 @@ function wacheTick() {
     tag1: 'Tag 1 + Sieg (Platz 1)',
     tag5: 'Tag 5 + Sieg',
     tag10: 'Tag 10 + Sieg',
-    raus: 'Alle aus der Lobby werfen (nur Host)'
+    raus: 'Alle aus der Lobby werfen (nur Host)',
+    mate: 'Zum nächsten Mitspieler teleportieren'
   };
   function tasten() { if (!S.tasten || typeof S.tasten !== 'object') S.tasten = {}; return S.tasten; }
   function tasteVon(name) {
@@ -3027,6 +3057,7 @@ function wacheTick() {
     if (name === 'alles') { allesJetzt(false); return; }
     if (name === 'putzen') { putzLauf('alles', 0, function (txt, gut) { toast(txt, gut); }); return; }
     if (name === 'raus') { alleRauswerfen(function (t, g2) { toast(t, g2); }); return; }
+    if (name === 'mate') { teleportZuMate('naechster', function (t, g2) { toast(t, g2); }); return; }
     if (!panel || panel.hidden) toggle();
     hotkey(name);
   }
@@ -3108,6 +3139,70 @@ function wacheTick() {
       if (st.role !== 'host') { fertig('Du bist ' + rollenName(st.role) + ' – rauswerfen kann nur der Host.', false); return; }
       fertig(leute.length ? 'In der Lobby: ' + leute.map(function (p) { return p.name || 'Gast'; }).join(', ') : 'Lobby leer – außer dir ist niemand da.', true);
     }).catch(function () { fertig('Lage nicht lesbar.', false); });
+  }
+
+  // ---- Koop: zu einem Mitspieler teleportieren (1.5.53) -------------------
+  // Positionen: game().coop.mates - der Crew-Zeichner fuellt dort je Mitspieler
+  // {id, name, feet (Vector3), up, down, towed}. Gesetzt wird die eigene Position
+  // mit derselben Spiel-Funktion, die auch das Landen benutzt: player.spawn(vec).
+  function matesListe() {
+    var g = game(), c = g && g.coop, out = [];
+    if (!c || !c.mates) return out;
+    var me = null;
+    try { me = (g.player && g.player.pos) || null; } catch (e) {}
+    for (var i = 0; i < c.mates.length; i++) {
+      var m = c.mates[i];
+      if (!m || !m.feet) continue;
+      var d = 0;
+      try { d = me && m.feet.distanceTo ? m.feet.distanceTo(me) : 0; } catch (e2) {}
+      out.push({ id: String(m.id || ''), name: String(m.name || 'Mitspieler'), feet: m.feet, dist: d, down: !!m.down });
+    }
+    out.sort(function (a, b) { return a.dist - b.dist; });
+    return out;
+  }
+  var teleEl = null, teleTim = null;
+  function teleBlitz(name) {
+    try {
+      if (!teleEl) {
+        teleEl = document.createElement('div');
+        teleEl.id = 'na-tele';
+        teleEl.style.cssText = 'position:fixed;left:50%;top:12vh;transform:translateX(-50%);z-index:2147483647;' +
+          'padding:10px 20px;border-radius:12px;background:rgba(8,20,32,.88);border:1px solid #38bdf8;' +
+          'color:#e0f2fe;font:600 16px/1.35 "Segoe UI",system-ui,sans-serif;letter-spacing:.3px;' +
+          'box-shadow:0 0 24px rgba(56,189,248,.45);pointer-events:none;opacity:0;transition:opacity .18s ease';
+        document.body.appendChild(teleEl);
+      }
+      teleEl.textContent = 'Teleport zu ' + name;
+      teleEl.style.opacity = '1';
+      try {
+        teleEl.animate([{ boxShadow: '0 0 0 0 rgba(56,189,248,.7)' }, { boxShadow: '0 0 0 22px rgba(56,189,248,0)' }], { duration: 900 });
+      } catch (e) {}
+      if (teleTim) clearTimeout(teleTim);
+      teleTim = setTimeout(function () { if (teleEl) teleEl.style.opacity = '0'; }, 1800);
+    } catch (e) {}
+  }
+  function teleportZuMate(wer, fertig) {
+    fertig = fertig || function (t, ok) { toast(t, ok); };
+    var g = game();
+    if (!g || !g.state) { fertig('Kein Spielstand geladen - starte erst eine Partie.', false); return; }
+    var liste = matesListe();
+    if (!liste.length) {
+      fertig('Kein Mitspieler in Sicht - die Crew muss mit dir auf dem Asteroiden sein.', false);
+      return;
+    }
+    var i = (wer === undefined || wer === null || wer === 'naechster') ? 0 : Math.max(0, Math.min(liste.length - 1, Math.round(Number(wer) || 0)));
+    var ziel = liste[i];
+    var p = g.player;
+    if (!p || typeof p.spawn !== 'function') { fertig('Spieler-Objekt nicht erreichbar (noch nicht im Run?).', false); return; }
+    var ort = null;
+    try { ort = ziel.feet.clone ? ziel.feet.clone() : { x: ziel.feet.x, y: ziel.feet.y, z: ziel.feet.z }; } catch (e) { ort = null; }
+    if (!ort) { fertig('Position nicht lesbar.', false); return; }
+    try { p.spawn(ort); } catch (e) { fertig('Teleport ging nicht: ' + (e && e.message ? e.message : e), false); return; }
+    try { if (p.vel && p.vel.set) p.vel.set(0, 0, 0); } catch (e) {}
+    try { if (g.camPush && g.camPush.set) g.camPush.set(0, 0, 0); } catch (e) {}
+    used = true;
+    teleBlitz(ziel.name);
+    fertig('Bei ' + ziel.name + ' - vorher ' + Math.round(ziel.dist) + ' m entfernt. (Position gilt für dich; den Asteroiden führt weiter der Host.)', true);
   }
 
   window.addEventListener('keydown', function (e) {
