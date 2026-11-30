@@ -1,4 +1,10 @@
 /* NA-Cheatmenue fuer "No Asteroids" – auch im Koop - wirkt dort nur lokal.
+   1.5.50: Reiter "Wer ist wer" ist jetzt ein echter, eigener Bereich: er zeigt die
+   Ranglisten auch ohne laufende Partie, die zuletzt geladenen Listen ueberleben jedes
+   Neuzeichnen des Menues (vorher war die Anzeige nach jedem Klick leer), und die
+   Karten "Heute vs. Gesamt" und "Spieler suchen" liegen endlich im richtigen Reiter
+   (vorher rutschten sie nach "Mehr"). Beim Oeffnen des Reiters wird sofort geladen,
+   danach alle 30 s von selbst; die Tabellenzeilen sind jetzt sauber gesetzt.
    1.5.37: Neues Menue - handfreundlich. Groessere Knoepfe und Schalter (min. 38 px hoch,
    Schalter als Wippe), Reiter als Leiste mit grossen Tasten, jede Sektion eine eigene
    Karte mit Titelzeile zum Ein-/Ausklappen (Zustand wird gemerkt), Statuskarte "Was
@@ -66,7 +72,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
-  var NA_VER = '1.5.49';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
+  var NA_VER = '1.5.50';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -281,6 +287,8 @@
     '#nacheat .nagrip{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;' +
     'background:linear-gradient(135deg,transparent 45%,#3f668f 45%,#3f668f 55%,transparent 55%,transparent 70%,#3f668f 70%,#3f668f 80%,transparent 80%)}' +
     '#nacheat .sub{color:#93a9c2;font-size:.86em;margin:8px 0 4px;line-height:1.5}' +
+    '#nacheat .kopf{margin:13px 0 5px;padding-bottom:3px;font-weight:700;font-size:.9em;color:#bcd9ff;border-bottom:1px solid #22344b}' +
+    '#nacheat .meld{font-family:ui-monospace,Consolas,"Cascadia Mono",monospace !important;font-size:.85em;line-height:1.6;color:#dbe8f7;padding:1px 0;border-bottom:1px dashed #16243a;word-break:break-word}' +
     '#nacheat .row{display:flex;align-items:center;gap:8px;margin:9px 0;flex-wrap:wrap}' +
     '#nacheat .row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cfddee}' +
     '#nacheat button{background:linear-gradient(180deg,#24405f,#1b3149);color:#eaf3ff;border:1px solid #33547a;' +
@@ -347,7 +355,7 @@
     ['ups', 'Upgrades', ['skills', 'toolUps', 'gunUps', 'chargeUps', 'waffen', 'drohnen']],
     ['koop', 'Koop', ['koop', 'gast', 'crewNach', 'raus', 'stimmen', 'koopSchlag']],
     ['rank', 'Rangliste', ['tag', 'rangAlle', 'rangWerKurz']],
-    ['wer', 'Wer ist wer', ['rangWer']],
+    ['wer', 'Wer ist wer', ['rangWer', 'rangVergleich', 'rangSuche']],
     ['mehr', 'Mehr', ['tasten', 'kombi', 'putzen', 'frei', 'erfolge']]
   ];
   var SEC_ZU = {};
@@ -366,7 +374,7 @@
     gunUps: 'beide', chargeUps: 'beide', koop: 'beide', gast: 'lokal', stimmen: 'beide',
     koopSchlag: 'beide', crewNach: 'beide', raus: 'host', tag: 'host', rangAlle: 'lokal',
     tasten: 'beide', kombi: 'beide', putzen: 'host', frei: 'lokal', erfolge: 'lokal',
-    rangWer: 'lokal', rangWerKurz: 'lokal'
+    rangWer: 'lokal', rangWerKurz: 'lokal', rangVergleich: 'lokal', rangSuche: 'lokal'
   };
   var KOOP_TXT = {
     beide: 'Im Koop wirksam: als Host fuer die ganze Crew, als Gast bei dir selbst.',
@@ -419,6 +427,11 @@
     for (i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-tab') === id);
     var pn = panel.querySelectorAll('.napane');
     for (i = 0; i < pn.length; i++) pn[i].hidden = pn[i].getAttribute('data-tab') !== id;
+    // 1.5.50: Reiter frisch laden, sobald er geoeffnet wird - nicht erst nach 30 s
+    if (id === 'wer') {
+      WER_TICK = 0;
+      setTimeout(function () { try { werLaden(true); } catch (e) {} }, 80);
+    }
   }
 
   // ---- Groesse und Lage des Fensters ---------------------------------------
@@ -1105,6 +1118,353 @@ function wacheTick() {
     erzGehakt = w;
   }
 
+  // ---- Wer ist wer: alle Ranglisten live (1.5.50) ----------------------------
+  // Steht absichtlich AUSSERHALB von render(): dadurch zeigt der Reiter "Wer ist wer"
+  // seine Listen auch ohne laufende Partie, und die zuletzt geladenen Daten ueberleben
+  // ein Neuzeichnen des Menues (vorher war die Liste nach jedem Klick wieder leer).
+  // Je Kategorie wird die echte Weltliste bei Steam abgefragt (naSteam.boards.top) und
+  // in genau der Reihenfolge gezeigt, die Steam gerade hat - mit SteamID64 und Profil-Link.
+  // Aktualisiert sich selbst alle WER_SEK Sekunden, solange das Menue offen ist.
+  var WER_KAT = [
+    { id: 'days', name: 'Abschlusstag solo', art: 'tag' },
+    { id: 'crew4', name: 'Abschlusstag Crew 2-4', art: 'tag' },
+    { id: 'crew8', name: 'Abschlusstag Crew 5-8', art: 'tag' },
+    { id: 'time', name: 'Spielzeit (weniger = besser)', art: 'zeit' },
+    { id: 'shift', name: 'Beste Schicht (mehr = besser)', art: 'm3' },
+    { id: 'snake', name: 'Kantine Snake', art: 'zahl' },
+    { id: 'rocks', name: 'Kantine Rocks', art: 'zahl' }
+  ];
+  var WER_SEK = 30;
+  var WER_DATEN = null;      // letzte geladene Listen (bleiben beim Neuzeichnen erhalten)
+  var WER_LINKS = [];        // Zeilen fuer "Alle mit SteamID kopieren"
+  var WER_LAEUFT = false, WER_FEHLER = '';
+  var WER_OUT = null, WER_STANDZEILE = null, WER_TICK = 0;
+
+  function werWertText(art, wert) {
+    var n = Math.round(Number(wert) || 0);
+    if (art === 'tag') return 'Tag ' + n;
+    if (art === 'zeit') return fmt(n) + ' s (' + Math.floor(n / 60) + ' min)';
+    if (art === 'm3') return fmt(n) + ' m\u00B3';
+    return fmt(n);
+  }
+  function werIdText(id) {
+    var sid = (id === undefined || id === null) ? '' : String(id);
+    return /^7656\d{13}$/.test(sid) ? sid : '';
+  }
+  function werKopieren() {
+    if (!WER_LINKS.length) { toast('Erst die Listen laden.', false); return; }
+    try {
+      navigator.clipboard.writeText(WER_LINKS.join('\n')).then(function () {
+        toast('Alle Eintr\u00E4ge mit SteamIDs kopiert.', true);
+      }, function () { toast('Kopieren ging nicht - die Daten stehen im Men\u00FC.', false); });
+    } catch (e) { toast('Kopieren ging nicht - die Daten stehen im Men\u00FC.', false); }
+  }
+  // Baut die Anzeige aus WER_DATEN neu auf - ohne neu zu laden.
+  function werZeichnen() {
+    var out = WER_OUT;
+    if (!out) return;
+    out.textContent = '';
+    WER_LINKS = [];
+    if (!WER_DATEN) {
+      out.textContent = WER_FEHLER || 'Noch nicht geladen \u2013 oben "Jetzt aktualisieren" dr\u00FCcken.';
+      return;
+    }
+    var zeilen = 0, fragen = WER_DATEN.fragen;
+    fragen.forEach(function (f) {
+      var t = f.t, rows = (t && t.rows) || [];
+      out.appendChild(el('div', { class: 'kopf', text: f.titel + (rows.length ? '' : ' \u2014 keine Eintr\u00E4ge') }));
+      rows.forEach(function (r) {
+        var sid = werIdText(r.id), meins = !!r.me;
+        out.appendChild(el('div', { class: 'meld', text: '#' + (r.rank || '?') + '  ' + (r.name || '?') + '  \u00B7  ' +
+          werWertText(f.k.art, r.score) + (sid ? '  \u00B7  SteamID ' + sid : '  \u00B7  keine SteamID') + (meins ? '  \u00B7  DU' : '') }));
+        if (sid) WER_LINKS.push('#' + (r.rank || '?') + '  ' + (r.name || '?') + '  ' + werWertText(f.k.art, r.score) +
+          '  https://steamcommunity.com/profiles/' + sid);
+        zeilen++;
+      });
+    });
+    var meine = [];
+    fragen.forEach(function (f) {
+      var t = f.t, ich = (t && t.mine) || null;
+      ((t && t.rows) || []).forEach(function (r) { if (r.me && !ich) ich = r; });
+      if (ich) meine.push(f.titel + ' #' + (ich.rank || '?'));
+    });
+    if (meine.length) {
+      out.appendChild(el('div', { class: 'kopf', text: 'Deine Pl\u00E4tze gerade' }));
+      out.appendChild(el('div', { class: 'meld', text: meine.join('  \u00B7  ') }));
+    }
+    if (!zeilen) out.appendChild(el('div', { class: 'meld', text: 'Steam hat f\u00FCr diesen Zeitraum noch keine Eintr\u00E4ge geliefert.' }));
+    if (WER_STANDZEILE) {
+      WER_STANDZEILE.textContent = 'Zeitraum: ' + zeitraumName(WER_DATEN.zeitraum) + ' \u00B7 Stand: ' +
+        WER_DATEN.zeit.toLocaleTimeString('de-DE') + ' \u00B7 ' + zeilen + ' Eintr\u00E4ge' +
+        (WER_DATEN.jahr > 1 ? ' \u00B7 Jahr ' + WER_DATEN.jahr : '') +
+        ' \u00B7 aktualisiert automatisch alle ' + WER_SEK + ' s, solange das Men\u00FC offen ist';
+    }
+  }
+  function werLaden(leise) {
+    if (WER_LAEUFT) return Promise.resolve(false);
+    var b = steamBoards();
+    if (!b || typeof b.top !== 'function') {
+      WER_FEHLER = 'Keine Steam-Br\u00FCcke gefunden (nicht angemeldet?).';
+      werZeichnen();
+      if (WER_STANDZEILE) WER_STANDZEILE.textContent = WER_FEHLER;
+      return Promise.resolve(false);
+    }
+    WER_LAEUFT = true;
+    if (WER_OUT) {
+      if (!WER_DATEN) { WER_OUT.textContent = 'lade \u2026'; if (WER_STANDZEILE) WER_STANDZEILE.textContent = 'lade \u2026'; }
+      else if (!leise && WER_STANDZEILE) WER_STANDZEILE.textContent = 'aktualisiere \u2026';
+    }
+    var g = game(), jahr = (g && g.state && g.state.year) || 1;
+    var zp = werZeitraum();
+    var fragen = [];
+    WER_KAT.forEach(function (k) {
+      var ids = [{ id: k.id, jahr: 1 }];
+      if (jahr > 1 && k.id !== 'snake' && k.id !== 'rocks') ids.push({ id: boardKennung(k.id), jahr: jahr });
+      ids.forEach(function (bb) {
+        fragen.push({
+          k: k, id: zeitraumSchluessel(bb.id, zp), jahr: bb.jahr,
+          titel: k.name + (bb.jahr > 1 ? ' (Jahr ' + bb.jahr + ')' : '') + (zp === 'all' ? '' : ' \u2013 ' + zeitraumName(zp))
+        });
+      });
+    });
+    return Promise.all(fragen.map(function (f) {
+      return Promise.resolve(b.top(f.id, 'world')).then(function (t) { f.t = t; }).catch(function () { f.t = null; });
+    })).then(function () {
+      WER_LAEUFT = false;
+      WER_DATEN = { fragen: fragen, zeitraum: zp, jahr: jahr, zeit: new Date() };
+      WER_FEHLER = '';
+      werZeichnen();
+      return true;
+    }).catch(function () {
+      WER_LAEUFT = false;
+      WER_FEHLER = 'Rangliste nicht abrufbar (evtl. offline).';
+      werZeichnen();
+      return false;
+    });
+  }
+  // ---- Zeitraum-Auswahl, Vergleich Heute/Gesamt und Tiefensuche (1.5.44) ----
+  function werZeitraum() {
+    var z = S.werZeit;
+    for (var i = 0; i < ZEITRAEUME.length; i++) if (ZEITRAEUME[i].id === z) return z;
+    return 'all';
+  }
+  var suchLaeuft = false;
+  function suchStandText(t) { var e2 = document.getElementById('na-such-stand'); if (e2) e2.textContent = t; }
+  function suchLeeren() { var e2 = document.getElementById('na-such-out'); if (e2) e2.textContent = ''; }
+  function suchZeile(t) {
+    var e2 = document.getElementById('na-such-out');
+    if (e2) e2.appendChild(el('div', { class: 'meld', text: t }));
+  }
+  function scanBereich(id, von, bis) {
+    var n = globalThis.naSteam, b = n && n.boards;
+    if (!b || typeof b.scan !== 'function') return Promise.resolve(null);
+    try { return Promise.resolve(b.scan(id, 'world', von, bis)).catch(function () { return null; }); }
+    catch (e) { return Promise.resolve(null); }
+  }
+  function suchKategorie(id) {
+    for (var i = 0; i < WER_KAT.length; i++) if (WER_KAT[i].id === id) return WER_KAT[i];
+    return WER_KAT[0];
+  }
+  // art = 'name' (Name oder SteamID suchen) oder 'bereich' (Plaetze von..bis zeigen)
+  function suchLauf(art, text, tiefe, vonNr, bisNr, katId) {
+    var b = steamBoards();
+    suchLeeren();
+    if (!b || typeof b.top !== 'function') { suchStandText('Keine Steam-Br\u00FCcke gefunden.'); return; }
+    if (typeof b.scan !== 'function') {
+      suchStandText('Tiefensuche noch nicht aktiv: das Spiel muss einmal neu gestartet werden, nachdem diese Fassung eingespielt wurde.');
+      return;
+    }
+    if (suchLaeuft) { suchStandText('Es l\u00E4uft schon eine Suche \u2013 erst stoppen.'); return; }
+    suchLaeuft = true;
+    var k = suchKategorie(katId), zp = werZeitraum();
+    var id = zeitraumSchluessel(k.id, zp);
+    var q = String(text || '').trim().toLowerCase();
+    var seite = 500;
+    var von = art === 'bereich' ? Math.max(1, Math.round(Number(vonNr) || 1)) : 1;
+    var bis = art === 'bereich' ? Math.max(von, Math.round(Number(bisNr) || von)) : Math.max(seite, Math.round(Number(tiefe) || 5000));
+    var gelesen = 0, treffer = 0, leer = 0;
+    suchStandText('Suche in ' + k.name + ' (' + zeitraumName(zp) + ') \u2026 0 / ' + bis);
+    function weiter() {
+      if (!suchLaeuft) return;
+      if (von > bis) { schluss(); return; }
+      var bisSeite = Math.min(bis, von + seite - 1);
+      scanBereich(id, von, bisSeite).then(function (r) {
+        if (!suchLaeuft) return;
+        var rows = (r && r.rows) || [];
+        gelesen += rows.length;
+        rows.forEach(function (ro) {
+          var sid = String(ro.id || '');
+          var name = String(ro.name || '');
+          var passt = (art === 'bereich') || (!!name && name.toLowerCase().indexOf(q) >= 0) || (!!q && sid.indexOf(q) >= 0);
+          if (!passt) return;
+          treffer++;
+          if (treffer <= 300) {
+            suchZeile('#' + fmt(ro.rank || 0) + '  ' + (name || '(Name unbekannt)') + '  \u00B7  ' + werWertText(k.art, ro.score) +
+              '  \u00B7  SteamID ' + sid + (ro.me ? '  \u00B7  DU' : ''));
+          }
+        });
+        suchStandText('Suche in ' + k.name + ' (' + zeitraumName(zp) + ') \u2026 ' + fmt(Math.min(gelesen, bis)) + ' / ' + fmt(bis) +
+          ' \u00B7 ' + fmt(treffer) + ' Treffer');
+        if (!rows.length) { leer++; if (leer >= 2) { schluss(); return; } } else { leer = 0; }
+        von = bisSeite + 1;
+        if (von > bis) { schluss(); return; }
+        setTimeout(weiter, 40);
+      }).catch(function () { schluss(); });
+    }
+    function schluss() {
+      suchLaeuft = false;
+      var zusatz = '';
+      if (!treffer) zusatz = ' Nichts gefunden \u2013 Steam gibt f\u00FCr viele Pl\u00E4tze keinen Namen heraus (nur f\u00FCr Spieler, die der Client schon kennt). Dann hilft die SteamID oder "Bereich zeigen".';
+      suchStandText('Fertig: ' + fmt(gelesen) + ' Pl\u00E4tze gelesen, ' + fmt(treffer) + ' Treffer (' + k.name + ', ' + zeitraumName(zp) + ').' + zusatz);
+    }
+    weiter();
+  }
+  // Heute vs. Gesamt: zeigt je Liste Platz 1 und den eigenen Platz in allen vier Zeitr\u00E4umen.
+  function werVergleich() {
+    var b = steamBoards(), out = document.getElementById('na-vergleich-out');
+    if (!out) return;
+    if (!b || typeof b.top !== 'function') { out.textContent = 'Keine Steam-Br\u00FCcke gefunden.'; return; }
+    out.textContent = 'vergleiche \u2026';
+    var g = game(), jahr = (g && g.state && g.state.year) || 1;
+    var zeilen = [];
+    var kette = Promise.resolve();
+    WER_KAT.forEach(function (k) {
+      kette = kette.then(function () {
+        var ids = [{ id: k.id, jahr: 1 }];
+        if (jahr > 1 && k.id !== 'snake' && k.id !== 'rocks') ids.push({ id: boardKennung(k.id), jahr: jahr });
+        return Promise.all(ids.map(function (bb) {
+          return Promise.all(ZEITRAEUME.map(function (z) {
+            return Promise.resolve(b.top(zeitraumSchluessel(bb.id, z.id), 'world')).then(function (t) { return { z: z, t: t }; }).catch(function () { return { z: z, t: null }; });
+          })).then(function (liste) {
+            var teile = liste.map(function (l) {
+              if (!l.t) return zeitraumName(l.z.id) + ': \u2013';
+              var p1 = (l.t.rows || [])[0];
+              var ich = l.t.mine || (l.t.rows || []).filter(function (r) { return r.me; })[0] || null;
+              var s = zeitraumName(l.z.id) + ': ' + (p1 ? (p1.me ? 'DU' : (p1.name || '?')) + ' ' + werWertText(k.art, p1.score) : 'leer');
+              if (ich && !(p1 && p1.me)) s += ' / du #' + fmt(ich.rank || 0);
+              return s;
+            });
+            zeilen.push(k.name + (bb.jahr > 1 ? ' (Jahr ' + bb.jahr + ')' : '') + ' -> ' + teile.join('  \u00B7  '));
+          });
+        }));
+      });
+    });
+    kette.then(function () {
+      out.textContent = '';
+      zeilen.forEach(function (t) { out.appendChild(el('div', { class: 'meld', text: t })); });
+      out.appendChild(el('div', { class: 'sub', text: 'Das sind vier getrennte Steam-Listen. "Gesamt" ist die ewige Liste, "Heute/Woche/Monat" z\u00E4hlen nur den jeweiligen Zeitraum \u2013 deshalb kann oben ein anderer Name stehen als in "Gesamt".' }));
+    }).catch(function () { out.textContent = 'Vergleich ging nicht (offline?).'; });
+  }
+  // Eigener Takt: laeuft auch ohne laufende Partie und ohne offenes Menue-Interesse.
+  function werTick() {
+    if (!panel || panel.hidden) return;          // nur wenn das Menue offen ist
+    if (S.werAuto === false) return;
+    if (!steamBoards() || WER_LAEUFT) return;
+    var jetzt = Date.now();
+    if (!WER_TICK) { WER_TICK = jetzt + 1500; return; }   // kurz nach dem Oeffnen laden
+    if (jetzt < WER_TICK) return;
+    WER_TICK = jetzt + WER_SEK * 1000;
+    werLaden(true);
+  }
+  globalThis.__naWerTick = werTick;
+  setInterval(function () { try { werTick(); } catch (e) {} }, 4000);
+
+  // Baut die drei Karten des Reiters "Wer ist wer" neu auf (nach jedem Neuzeichnen).
+  function baueWerBereich() {
+    if (!panel) return;
+    WER_OUT = el('div', { class: 'meld', text: '' });
+    WER_STANDZEILE = el('div', { class: 'sub', text: 'Stand: -' });
+    var box = el('div', { class: 'chips' });
+    var kn = [];
+    ZEITRAEUME.forEach(function (z) {
+      var b2 = el('button', {
+        class: 'chip' + (werZeitraum() === z.id ? ' an' : ''), text: z.name,
+        onclick: function () {
+          S.werZeit = z.id; save();
+          kn.forEach(function (x) { x.classList.toggle('an', x === b2); });
+          WER_TICK = 0;
+          werLaden(false);
+        }
+      });
+      kn.push(b2);
+      box.appendChild(b2);
+    });
+    var auto = el('input', { type: 'checkbox' });
+    auto.checked = S.werAuto !== false;
+    auto.addEventListener('change', function () {
+      S.werAuto = !!auto.checked; save();
+      toast(S.werAuto ? 'Live-Aktualisierung an (alle ' + WER_SEK + ' s).' : 'Live-Aktualisierung aus.', true);
+    });
+    panel.appendChild(section('rangWer', 'Wer ist wer? (alle Ranglisten live)', [
+      el('div', { class: 'row' }, [el('span', { class: 'nm', text: 'Zeitraum (eigene Steam-Liste je Zeitraum):' }), box]),
+      el('div', { class: 'row' }, [
+        el('button', { class: 'pri', text: 'Jetzt aktualisieren', onclick: function () { WER_TICK = 0; werLaden(false); } }),
+        el('button', { text: 'Alle mit SteamID kopieren', onclick: werKopieren })
+      ]),
+      el('div', { class: 'row' }, [
+        el('label', { class: 'tg' }, [auto, el('span', { text: 'Live-Aktualisierung (' + WER_SEK + ' s) \u2013 l\u00E4uft, solange das Men\u00FC offen ist, auch ohne Partie' })])
+      ]),
+      WER_OUT,
+      WER_STANDZEILE,
+      el('div', { class: 'sub', text: 'Zeigt je Rangliste die Reihenfolge, die Steam gerade hat \u2013 mit Name, Wert, SteamID64 und Profil-Link. Neu geladen wird alle ' + WER_SEK + ' s und immer dann, wenn du diesen Reiter \u00F6ffnest oder "Jetzt aktualisieren" dr\u00FCckst. Wichtig: "Gesamt" und "Heute/Woche/Monat" sind VIER getrennte Steam-Listen. Wer in "Gesamt" Platz 1 hat, muss in "Heute" nicht oben stehen.' })
+    ]));
+    panel.appendChild(section('rangVergleich', 'Heute vs. Gesamt \u2013 wer steht wo?', [
+      el('div', { class: 'row' }, [
+        el('button', { class: 'pri', text: 'Alle Zeitr\u00E4ume vergleichen', onclick: function () { werVergleich(); } })
+      ]),
+      el('div', { class: 'sub', id: 'na-vergleich-out', text: 'Noch nicht verglichen.' })
+    ]));
+    panel.appendChild(section('rangSuche', 'Spieler suchen (Name oder SteamID, auch Platz 10.000)', [
+      el('div', { class: 'row' }, [
+        (function () {
+          var i = el('input', { type: 'text', id: 'na-such-name', placeholder: 'Name oder SteamID' });
+          i.value = S.suchName || '';
+          i.addEventListener('change', function () { S.suchName = i.value; save(); });
+          return i;
+        })(),
+        (function () {
+          var sel = el('select', { id: 'na-such-kat' });
+          sel.style.cssText = 'background:#0b1725;color:#eaf3ff;border:1px solid #2c4056;border-radius:9px;padding:7px 9px;min-height:38px;font:inherit';
+          WER_KAT.forEach(function (k) {
+            var o = el('option', { value: k.id, text: k.name });
+            if ((S.suchKat || 'days') === k.id) o.selected = true;
+            sel.appendChild(o);
+          });
+          sel.addEventListener('change', function () { S.suchKat = sel.value; save(); });
+          return sel;
+        })(),
+        (function () {
+          var i = el('input', { type: 'number', min: '500', max: '100000', step: '500' });
+          i.value = String(S.suchTiefe || 5000);
+          i.style.width = '110px';
+          i.addEventListener('change', function () { S.suchTiefe = Math.max(500, Math.min(100000, Number(i.value) || 5000)); save(); });
+          return i;
+        })(),
+        el('button', { class: 'pri', text: 'Suchen', onclick: function () {
+          var n = document.getElementById('na-such-name');
+          var kk = document.getElementById('na-such-kat');
+          suchLauf('name', n ? n.value : '', S.suchTiefe || 5000, 0, 0, kk ? kk.value : 'days');
+        } }),
+        el('button', { class: 'red', text: 'Stopp', onclick: function () { suchLaeuft = false; suchStandText('Abgebrochen.'); } })
+      ]),
+      el('div', { class: 'row' }, [
+        el('span', { class: 'nm', text: 'oder Bereich zeigen (Pl\u00E4tze):' }),
+        (function () { var i = el('input', { type: 'number', min: '1' }); i.value = String(S.suchVon || 1); i.style.width = '100px'; i.addEventListener('change', function () { S.suchVon = Number(i.value) || 1; save(); }); return i; })(),
+        (function () { var i = el('input', { type: 'number', min: '1' }); i.value = String(S.suchBis || 50); i.style.width = '100px'; i.addEventListener('change', function () { S.suchBis = Number(i.value) || 50; save(); }); return i; })(),
+        el('button', { text: 'Bereich zeigen', onclick: function () {
+          var kk = document.getElementById('na-such-kat');
+          var a = Number(S.suchVon) || 1, b = Number(S.suchBis) || a;
+          if (b - a > 300) b = a + 300;
+          suchLauf('bereich', '', 0, a, b, kk ? kk.value : 'days');
+        } })
+      ]),
+      el('div', { class: 'sub', id: 'na-such-stand', text: 'Bereit. Gesucht wird in dem Zeitraum, der oben gew\u00E4hlt ist.' }),
+      el('div', { class: 'sub', id: 'na-such-out' }),
+      el('div', { class: 'sub', text: 'Gesucht wird die Liste der gew\u00E4hlten Kategorie bis zur eingestellten Tiefe (Standard 5.000 Pl\u00E4tze, mehr dauert l\u00E4nger). Steam gibt Namen nur f\u00FCr Spieler heraus, die der Client schon kennt \u2013 fehlt ein Name, findest du den Platz trotzdem \u00FCber die SteamID oder "Bereich zeigen". Namen sind nicht eindeutig, die SteamID64 schon.' })
+    ]));
+    werZeichnen();
+  }
+
   function render() {
     if (!panel || panel.hidden) return;
     var g = game(), A = api(), st = g && g.state;
@@ -1162,6 +1522,7 @@ function wacheTick() {
     tabWahl(S.tab || 'start');
     if (altScroll) { try { rumpf.scrollTop = altScroll; } catch (e) {} }
 
+    baueWerBereich();   // 1.5.50: der Reiter "Wer ist wer" haengt nicht am Spielstand
     if (!g || !st) { rumpf.appendChild(el('div', { class: 'warn', text: 'Noch kein Spielstand geladen – starte erst ein Spiel.' })); return; }
     // 1.5.1: Sperre entfernt - im Koop wirken die Cheats nur beim eigenen Spieler.
     if (online(g)) {
@@ -2038,332 +2399,7 @@ function wacheTick() {
         nachweisAlle(r.liste).then(function (n) { if (n) rangMeldung('Eingetragen: ' + r.text + '.' + n, true); });
       });
     }
-    // ---- Wer ist wer: alle Ranglisten live, in der aktuellen Reihenfolge (1.5.42) ----
-  // Je Kategorie fragt die Karte die echte Weltliste bei Steam ab (b.top) und zeigt sie
-  // in genau der Reihenfolge, die Steam gerade hat - mit Name, Wert, SteamID64 und Profil-Link.
-  // Wer aufsteigt (z.B. auf Platz 1), steht nach der naechsten Aktualisierung auch oben.
-  // Aktualisiert automatisch alle 30 s, solange das Menue offen ist, und auf Knopfdruck.
-  var WER_KAT = [
-    { id: 'days', name: 'Abschlusstag solo', art: 'tag' },
-    { id: 'crew4', name: 'Abschlusstag Crew 2-4', art: 'tag' },
-    { id: 'crew8', name: 'Abschlusstag Crew 5-8', art: 'tag' },
-    { id: 'time', name: 'Spielzeit (weniger = besser)', art: 'zeit' },
-    { id: 'shift', name: 'Beste Schicht (mehr = besser)', art: 'm3' },
-    { id: 'snake', name: 'Kantine Snake', art: 'zahl' },
-    { id: 'rocks', name: 'Kantine Rocks', art: 'zahl' }
-  ];
-  var WER_SEK = 30;
-  var werOut = el('div', { class: 'meld', text: 'noch nicht geladen' });
-  var werStandZeile = el('div', { class: 'sub', text: 'Stand: -' });
-  var werLinks = [];
-  var werLaeuft = false, werTimer = null;
 
-  function werWertText(art, wert) {
-    var n = Math.round(Number(wert) || 0);
-    if (art === 'tag') return 'Tag ' + n;
-    if (art === 'zeit') return fmt(n) + ' s (' + Math.floor(n / 60) + ' min)';
-    if (art === 'm3') return fmt(n) + ' m³';
-    return fmt(n);
-  }
-  function werIdText(id) {
-    var sid = (id === undefined || id === null) ? '' : String(id);
-    return /^7656\d{13}$/.test(sid) ? sid : '';
-  }
-  function werKopieren() {
-    if (!werLinks.length) { meldung('Erst die Listen laden.', false); return; }
-    var txt = werLinks.join('\n');
-    try {
-      navigator.clipboard.writeText(txt).then(function () {
-        meldung('Alle Einträge mit SteamIDs kopiert.');
-      }, function () { meldung('Kopieren ging nicht - die Daten stehen im Menü.', false); });
-    } catch (e) { meldung('Kopieren ging nicht - die Daten stehen im Menü.', false); }
-  }
-  function werLaden(leise) {
-    if (werLaeuft) return;
-    var b = steamBoards();
-    if (!b || typeof b.top !== 'function') { werOut.textContent = 'Keine Steam-Brücke gefunden (nicht angemeldet?).'; return; }
-    werLaeuft = true;
-    if (!leise) werOut.textContent = 'lade …';
-    var g = game(), jahr = (g && g.state && g.state.year) || 1;
-    var zp = werZeitraum();
-    var fragen = [];
-    WER_KAT.forEach(function (k) {
-      var ids = [{ id: k.id, jahr: 1 }];
-      if (jahr > 1 && k.id !== 'snake' && k.id !== 'rocks') ids.push({ id: boardKennung(k.id), jahr: jahr });
-      ids.forEach(function (b) {
-        fragen.push({
-          k: k, id: zeitraumSchluessel(b.id, zp), jahr: b.jahr,
-          titel: k.name + (b.jahr > 1 ? ' (Jahr ' + b.jahr + ')' : '') + (zp === 'all' ? '' : ' – ' + zeitraumName(zp))
-        });
-      });
-    });
-    Promise.all(fragen.map(function (f) {
-      return Promise.resolve(b.top(f.id, 'world')).then(function (t) { f.t = t; }).catch(function () { f.t = null; });
-    })).then(function () {
-      werLaeuft = false;
-      werOut.textContent = '';
-      werLinks = [];
-      var zeilen = 0;
-      fragen.forEach(function (f) {
-        var t = f.t, rows = (t && t.rows) || [];
-        var kopf = el('div', { class: 'kopf', text: f.titel + (rows.length ? '' : ' — keine Einträge') });
-        werOut.appendChild(kopf);
-        rows.forEach(function (r) {
-          var sid = werIdText(r.id);
-          var meins = !!r.me;
-          var txt = '#' + (r.rank || '?') + '  ' + (r.name || '?') + '  ·  ' + werWertText(f.k.art, r.score) +
-            (sid ? '  ·  SteamID ' + sid : '  ·  keine SteamID') + (meins ? '  ·  DU' : '');
-          werOut.appendChild(el('div', { class: 'meld', text: txt }));
-          if (sid) werLinks.push('#' + (r.rank || '?') + '  ' + (r.name || '?') + '  ' + werWertText(f.k.art, r.score) +
-            '  https://steamcommunity.com/profiles/' + sid);
-          zeilen++;
-        });
-      });
-      // Kurzfassung: wo stehe ich selbst gerade?
-      var meine = [];
-      fragen.forEach(function (f) {
-        var t = f.t, ich = (t && t.mine) || null;
-        (t && t.rows || []).forEach(function (r) { if (r.me && !ich) ich = r; });
-        if (ich) meine.push(f.titel + ' #' + (ich.rank || '?'));
-      });
-      if (meine.length) {
-        werOut.appendChild(el('div', { class: 'kopf', text: 'Deine Plätze gerade' }));
-        werOut.appendChild(el('div', { class: 'meld', text: meine.join('  ·  ') }));
-      }
-      var jetzt = new Date();
-      werStandZeile.textContent = 'Zeitraum: ' + zeitraumName(zp) + ' · Stand: ' + jetzt.toLocaleTimeString('de-DE') +
-        ' · ' + zeilen + ' Einträge · aktualisiert automatisch alle ' + WER_SEK + ' s, solange das Menü offen ist';
-    }).catch(function () {
-      werLaeuft = false;
-      werOut.textContent = 'Rangliste nicht abrufbar (evtl. offline).';
-    });
-  }
-  // ---- Zeitraum-Auswahl, Vergleich Heute/Gesamt und Tiefensuche (1.5.44) ----
-  function werZeitraum() {
-    var z = S.werZeit;
-    for (var i = 0; i < ZEITRAEUME.length; i++) if (ZEITRAEUME[i].id === z) return z;
-    return 'all';
-  }
-  var suchLaeuft = false;
-  function suchStandText(t) { var e2 = document.getElementById('na-such-stand'); if (e2) e2.textContent = t; }
-  function suchLeeren() { var e2 = document.getElementById('na-such-out'); if (e2) e2.textContent = ''; }
-  function suchZeile(t) {
-    var e2 = document.getElementById('na-such-out');
-    if (e2) e2.appendChild(el('div', { class: 'meld', text: t }));
-  }
-  function scanBereich(id, von, bis) {
-    var n = globalThis.naSteam, b = n && n.boards;
-    if (!b || typeof b.scan !== 'function') return Promise.resolve(null);
-    try { return Promise.resolve(b.scan(id, 'world', von, bis)).catch(function () { return null; }); }
-    catch (e) { return Promise.resolve(null); }
-  }
-  function suchKategorie(id) {
-    for (var i = 0; i < WER_KAT.length; i++) if (WER_KAT[i].id === id) return WER_KAT[i];
-    return WER_KAT[0];
-  }
-  // art = 'name' (Name oder SteamID suchen) oder 'bereich' (Plaetze von..bis zeigen)
-  function suchLauf(art, text, tiefe, vonNr, bisNr, katId) {
-    var b = steamBoards();
-    suchLeeren();
-    if (!b || typeof b.top !== 'function') { suchStandText('Keine Steam-Brücke gefunden.'); return; }
-    if (typeof b.scan !== 'function') {
-      suchStandText('Tiefensuche noch nicht aktiv: das Spiel muss einmal neu gestartet werden, nachdem diese Fassung eingespielt wurde.');
-      return;
-    }
-    if (suchLaeuft) { suchStandText('Es läuft schon eine Suche – erst stoppen.'); return; }
-    suchLaeuft = true;
-    var k = suchKategorie(katId), zp = werZeitraum();
-    var id = zeitraumSchluessel(k.id, zp);
-    var q = String(text || '').trim().toLowerCase();
-    var seite = 500;
-    var von = art === 'bereich' ? Math.max(1, Math.round(Number(vonNr) || 1)) : 1;
-    var bis = art === 'bereich' ? Math.max(von, Math.round(Number(bisNr) || von)) : Math.max(seite, Math.round(Number(tiefe) || 5000));
-    var gelesen = 0, treffer = 0, leer = 0;
-    suchStandText('Suche in ' + k.name + ' (' + zeitraumName(zp) + ') … 0 / ' + bis);
-    function weiter() {
-      if (!suchLaeuft) return;
-      if (von > bis) { schluss(); return; }
-      var bisSeite = Math.min(bis, von + seite - 1);
-      scanBereich(id, von, bisSeite).then(function (r) {
-        if (!suchLaeuft) return;
-        var rows = (r && r.rows) || [];
-        gelesen += rows.length;
-        rows.forEach(function (ro) {
-          var sid = String(ro.id || '');
-          var name = String(ro.name || '');
-          var passt = (art === 'bereich') || (!!name && name.toLowerCase().indexOf(q) >= 0) || (!!q && sid.indexOf(q) >= 0);
-          if (!passt) return;
-          treffer++;
-          if (treffer <= 300) {
-            suchZeile('#' + fmt(ro.rank || 0) + '  ' + (name || '(Name unbekannt)') + '  ·  ' + werWertText(k.art, ro.score) +
-              '  ·  SteamID ' + sid + (ro.me ? '  ·  DU' : ''));
-          }
-        });
-        suchStandText('Suche in ' + k.name + ' (' + zeitraumName(zp) + ') … ' + fmt(Math.min(gelesen, bis)) + ' / ' + fmt(bis) +
-          ' · ' + fmt(treffer) + ' Treffer');
-        if (!rows.length) { leer++; if (leer >= 2) { schluss(); return; } } else { leer = 0; }
-        von = bisSeite + 1;
-        if (von > bis) { schluss(); return; }
-        setTimeout(weiter, 40);
-      }).catch(function () { schluss(); });
-    }
-    function schluss() {
-      suchLaeuft = false;
-      var zusatz = '';
-      if (!treffer) zusatz = ' Nichts gefunden – Steam gibt für viele Plätze keinen Namen heraus (nur für Spieler, die der Client schon kennt). Dann hilft die SteamID oder „Bereich zeigen“.';
-      suchStandText('Fertig: ' + fmt(gelesen) + ' Plätze gelesen, ' + fmt(treffer) + ' Treffer (' + k.name + ', ' + zeitraumName(zp) + ').' + zusatz);
-    }
-    weiter();
-  }
-  // Heute vs. Gesamt: zeigt je Liste Platz 1 und den eigenen Platz in allen vier Zeiträumen.
-  function werVergleich() {
-    var b = steamBoards(), out = document.getElementById('na-vergleich-out');
-    if (!out) return;
-    if (!b || typeof b.top !== 'function') { out.textContent = 'Keine Steam-Brücke gefunden.'; return; }
-    out.textContent = 'vergleiche …';
-    var g = game(), jahr = (g && g.state && g.state.year) || 1;
-    var zeilen = [];
-    var kette = Promise.resolve();
-    WER_KAT.forEach(function (k) {
-      kette = kette.then(function () {
-        var ids = [{ id: k.id, jahr: 1 }];
-        if (jahr > 1 && k.id !== 'snake' && k.id !== 'rocks') ids.push({ id: boardKennung(k.id), jahr: jahr });
-        return Promise.all(ids.map(function (bb) {
-          return Promise.all(ZEITRAEUME.map(function (z) {
-            return Promise.resolve(b.top(zeitraumSchluessel(bb.id, z.id), 'world')).then(function (t) { return { z: z, t: t }; }).catch(function () { return { z: z, t: null }; });
-          })).then(function (liste) {
-            var teile = liste.map(function (l) {
-              if (!l.t) return zeitraumName(l.z.id) + ': –';
-              var p1 = (l.t.rows || [])[0];
-              var ich = l.t.mine || (l.t.rows || []).filter(function (r) { return r.me; })[0] || null;
-              var s = zeitraumName(l.z.id) + ': ' + (p1 ? (p1.me ? 'DU' : (p1.name || '?')) + ' ' + werWertText(k.art, p1.score) : 'leer');
-              if (ich && !(p1 && p1.me)) s += ' / du #' + fmt(ich.rank || 0);
-              return s;
-            });
-            zeilen.push(k.name + (bb.jahr > 1 ? ' (Jahr ' + bb.jahr + ')' : '') + ' -> ' + teile.join('  ·  '));
-          });
-        }));
-      });
-    });
-    kette.then(function () {
-      out.textContent = '';
-      zeilen.forEach(function (t) { out.appendChild(el('div', { class: 'meld', text: t })); });
-      out.appendChild(el('div', { class: 'sub', text: 'Das sind vier getrennte Steam-Listen. „Gesamt“ ist die ewige Liste, „Heute/Woche/Monat“ zählen nur den jeweiligen Zeitraum – deshalb kann oben ein anderer Name stehen als in „Gesamt“.' }));
-    }).catch(function () { out.textContent = 'Vergleich ging nicht (offline?).'; });
-  }
-
-  // Der Zeitpunkt liegt ausserhalb von render(), damit ein Neuzeichnen des Menues
-  // die Live-Aktualisierung nicht dauernd zuruecksetzt.
-  function werTick() {
-    if (!panel || panel.hidden) return;          // nur wenn das Menue offen ist
-    if (S.werAuto === false) return;
-    if (!steamBoards() || werLaeuft) return;
-    var jetzt = Date.now();
-    var naechste = Number(globalThis.__naWerNaechste) || 0;
-    if (!naechste) { globalThis.__naWerNaechste = jetzt + 2000; return; }   // 2 s nach dem Oeffnen
-    if (jetzt < naechste) return;
-    globalThis.__naWerNaechste = jetzt + WER_SEK * 1000;
-    werLaden(true);
-  }
-  // tick() liegt ausserhalb von render() und holt sich die jeweils aktuelle Fassung.
-  globalThis.__naWerTick = werTick;
-
-  panel.appendChild(section('rangWer', 'Wer ist wer? (alle Ranglisten live)', [
-    (function () {
-      // Zeitraum-Umschalter: Heute / Woche / Monat / Gesamt (je eine eigene Steam-Liste)
-      var box = el('div', { class: 'chips' });
-      var kn = [];
-      ZEITRAEUME.forEach(function (z) {
-        var b2 = el('button', {
-          class: 'chip' + (werZeitraum() === z.id ? ' an' : ''), text: z.name,
-          onclick: function () {
-            S.werZeit = z.id; save();
-            kn.forEach(function (x) { x.classList.toggle('an', x === b2); });
-            werLaden(false);
-          }
-        });
-        kn.push(b2);
-        box.appendChild(b2);
-      });
-      return el('div', { class: 'row' }, [el('span', { class: 'nm', text: 'Zeitraum (eigene Steam-Liste je Zeitraum):' }), box]);
-    })(),
-    el('div', { class: 'row' }, [
-      el('button', { class: 'pri', text: 'Jetzt aktualisieren', onclick: function () { werLaden(false); } }),
-      el('button', { text: 'Alle mit SteamID kopieren', onclick: werKopieren })
-    ]),
-    el('div', { class: 'row' }, [
-      (function () {
-        var box = el('input', { type: 'checkbox' });
-        box.checked = S.werAuto !== false;
-        box.addEventListener('change', function () {
-          S.werAuto = !!box.checked; save();
-          meldung(S.werAuto ? 'Live-Aktualisierung an (alle ' + WER_SEK + ' s).' : 'Live-Aktualisierung aus.', true);
-        });
-        return el('label', { class: 'tg' }, [box, el('span', { text: 'Live-Aktualisierung (alle ' + WER_SEK + ' s)' })]);
-      })()
-    ]),
-    werOut,
-    werStandZeile,
-    el('div', { class: 'sub', text: 'Zeigt je Rangliste die Reihenfolge, die Steam gerade hat – mit Name, Wert, SteamID64 und Profil-Link. Wichtig: „Gesamt“ und „Heute/Woche/Monat“ sind VIER getrennte Steam-Listen. Wer in „Gesamt“ Platz 1 hat, muss in „Heute“ nicht oben stehen – darum zeigt das Spiel oben oft einen anderen Namen als diese Liste, wenn dort ein anderer Zeitraum gewählt ist.' })
-  ]));
-
-  // ---- Heute vs. Gesamt auf einen Blick -----------------------------------
-  panel.appendChild(section('rangVergleich', 'Heute vs. Gesamt – wer steht wo?', [
-    el('div', { class: 'row' }, [
-      el('button', { class: 'pri', text: 'Alle Zeiträume vergleichen', onclick: function () { werVergleich(); } })
-    ]),
-    el('div', { class: 'sub', id: 'na-vergleich-out', text: 'Noch nicht verglichen.' })
-  ]));
-
-  // ---- Spieler suchen (auch weit unten, z.B. Platz 10.000) -----------------
-  panel.appendChild(section('rangSuche', 'Spieler suchen (Name oder SteamID, auch Platz 10.000)', [
-    el('div', { class: 'row' }, [
-      (function () {
-        var i = el('input', { type: 'text', id: 'na-such-name', placeholder: 'Name oder SteamID' });
-        i.value = S.suchName || '';
-        i.addEventListener('change', function () { S.suchName = i.value; save(); });
-        return i;
-      })(),
-      (function () {
-        var sel = el('select', { id: 'na-such-kat' });
-        sel.style.cssText = 'background:#0b1725;color:#eaf3ff;border:1px solid #2c4056;border-radius:9px;padding:7px 9px;min-height:38px;font:inherit';
-        WER_KAT.forEach(function (k) {
-          var o = el('option', { value: k.id, text: k.name });
-          if ((S.suchKat || 'days') === k.id) o.selected = true;
-          sel.appendChild(o);
-        });
-        sel.addEventListener('change', function () { S.suchKat = sel.value; save(); });
-        return sel;
-      })(),
-      (function () {
-        var i = el('input', { type: 'number', min: '500', max: '100000', step: '500' });
-        i.value = String(S.suchTiefe || 5000);
-        i.style.width = '110px';
-        i.addEventListener('change', function () { S.suchTiefe = Math.max(500, Math.min(100000, Number(i.value) || 5000)); save(); });
-        return i;
-      })(),
-      el('button', { class: 'pri', text: 'Suchen', onclick: function () {
-        var n = document.getElementById('na-such-name');
-        var kk = document.getElementById('na-such-kat');
-        suchLauf('name', n ? n.value : '', S.suchTiefe || 5000, 0, 0, kk ? kk.value : 'days');
-      } }),
-      el('button', { class: 'red', text: 'Stopp', onclick: function () { suchLaeuft = false; suchStandText('Abgebrochen.'); } })
-    ]),
-    el('div', { class: 'row' }, [
-      el('span', { class: 'nm', text: 'oder Bereich zeigen (Plätze):' }),
-      (function () { var i = el('input', { type: 'number', min: '1' }); i.value = String(S.suchVon || 1); i.style.width = '100px'; i.addEventListener('change', function () { S.suchVon = Number(i.value) || 1; save(); }); return i; })(),
-      (function () { var i = el('input', { type: 'number', min: '1' }); i.value = String(S.suchBis || 50); i.style.width = '100px'; i.addEventListener('change', function () { S.suchBis = Number(i.value) || 50; save(); }); return i; })(),
-      el('button', { text: 'Bereich zeigen', onclick: function () {
-        var kk = document.getElementById('na-such-kat');
-        var a = Number(S.suchVon) || 1, b = Number(S.suchBis) || a;
-        if (b - a > 300) b = a + 300;
-        suchLauf('bereich', '', 0, a, b, kk ? kk.value : 'days');
-      } })
-    ]),
-    el('div', { class: 'sub', id: 'na-such-stand', text: 'Bereit. Gesucht wird in dem Zeitraum, der oben gewählt ist.' }),
-    el('div', { class: 'sub', id: 'na-such-out' }),
-    el('div', { class: 'sub', text: 'Gesucht wird die Liste der gewählten Kategorie bis zur eingestellten Tiefe (Standard 5.000 Plätze, mehr dauert länger). Steam gibt Namen nur für Spieler heraus, die der Client schon kennt – fehlt ein Name, findest du den Platz trotzdem über die SteamID oder „Bereich zeigen“. Namen sind nicht eindeutig, die SteamID64 schon.' })
-  ]));
   panel.appendChild(section('rangAlle', 'Alle Ranglisten setzen (Platz 1)', [
       el('div', { class: 'row' }, [
         el('span', { class: 'nm', text: 'Abschlusstag (1-90, kleiner = besser):' }), fTage,
