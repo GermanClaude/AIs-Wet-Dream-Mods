@@ -7,4 +7,8 @@ Hier wohnt alles rund um den Mod-Manager **AIs Wet Dream**:
 - **`app/`**: der Quellcode des Mod-Managers (Electron). Anleitung: [app/README.md](app/README.md)
 
 **App herunterladen:** [Neueste Version](https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/latest) →
-`AIs-Wet-Dream-Setup.exe` (aktualisiert sich selbst) oder `AIs-Wet-Dream-portable.exe`.
+`AIs-Wet-Dream-public-Setup.exe` (Installation, aktualisiert sich selbst) oder
+`AIs-Wet-Dream-public-portable.exe` (ohne Installation).
+
+Bitte immer die **public**-Dateien nehmen: Sie enthalten keinen Admin-Bereich und sind für alle gedacht.
+Die Dateien ohne „public“ im Namen sind die Admin-Fassung (nur für den Betreiber des Katalogs).
