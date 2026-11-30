@@ -66,7 +66,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
-  var NA_VER = '1.5.42';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
+  var NA_VER = '1.5.43';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -339,7 +339,8 @@
     ['handel', 'Handel', ['preise']],
     ['ups', 'Upgrades', ['skills', 'toolUps', 'gunUps', 'chargeUps', 'waffen', 'drohnen']],
     ['koop', 'Koop', ['koop', 'raus', 'stimmen', 'koopSchlag']],
-    ['rank', 'Rangliste', ['tag', 'rangAlle', 'rangWer']],
+    ['rank', 'Rangliste', ['tag', 'rangAlle', 'rangWerKurz']],
+    ['wer', 'Wer ist wer', ['rangWer']],
     ['mehr', 'Mehr', ['tasten', 'kombi', 'putzen', 'frei', 'erfolge']]
   ];
   var SEC_ZU = {};
@@ -358,7 +359,7 @@
     gunUps: 'beide', chargeUps: 'beide', koop: 'beide', stimmen: 'beide',
     koopSchlag: 'beide', raus: 'host', tag: 'host', rangAlle: 'lokal',
     tasten: 'beide', kombi: 'beide', putzen: 'host', frei: 'lokal', erfolge: 'lokal',
-    rangWer: 'lokal'
+    rangWer: 'lokal', rangWerKurz: 'lokal'
   };
   var KOOP_TXT = {
     beide: 'Im Koop wirksam: als Host fuer die ganze Crew, als Gast bei dir selbst.',
@@ -1825,6 +1826,17 @@ function wacheTick() {
           zeilen++;
         });
       });
+      // Kurzfassung: wo stehe ich selbst gerade?
+      var meine = [];
+      fragen.forEach(function (f) {
+        var t = f.t, ich = (t && t.mine) || null;
+        (t && t.rows || []).forEach(function (r) { if (r.me && !ich) ich = r; });
+        if (ich) meine.push(f.titel + ' #' + (ich.rank || '?'));
+      });
+      if (meine.length) {
+        werOut.appendChild(el('div', { class: 'kopf', text: 'Deine Plätze gerade' }));
+        werOut.appendChild(el('div', { class: 'meld', text: meine.join('  ·  ') }));
+      }
       var jetzt = new Date();
       werStandZeile.textContent = 'Stand: ' + jetzt.toLocaleTimeString('de-DE') +
         ' · ' + zeilen + ' Einträge · aktualisiert automatisch alle ' + WER_SEK + ' s, solange das Menü offen ist';
@@ -1895,6 +1907,14 @@ function wacheTick() {
       rangOut,
       el('div', { class: 'sub', text: 'So zählt das Spiel (die Grenzen sind fest eingebaut): "Abschlusstag" und "Crew 2-4"/"Crew 5-8" laufen aufsteigend - Tag 1 ist Platz 1, erlaubt sind 1-90. "Spielzeit" läuft ebenfalls aufsteigend: Platz 1 hat die KLEINSTE Zeit, nämlich 1800 Sekunden (30 Minuten) - die meiste Spielzeit bringt dort den letzten Platz. "Beste Schicht" läuft absteigend (mehr m³ = besser), aber höchstens 5.000.000 m³ pro Schicht; darüber lehnt das Spiel den Eintrag still ab (20 Millionen gehen nicht). Steam behält immer den besseren Wert (KEEP_BEST), ein schlechterer Eintrag kann einen guten also nicht kaputtmachen. Die Werte gehen an die öffentliche Steam-Bestenliste und sind für andere sichtbar. In Jahr 2+ wird automatisch zusätzlich die Jahresliste geschrieben.' })
     ]));
+
+  panel.appendChild(section('rangWerKurz', 'Wer ist wer? (eigener Tab)', [
+    el('div', { class: 'row' }, [
+      el('button', { class: 'pri', text: 'Tab „Wer ist wer“ öffnen', onclick: function () { tabWahl('wer'); } }),
+      el('button', { text: 'Öffnen und laden', onclick: function () { tabWahl('wer'); werLaden(false); } })
+    ]),
+    el('div', { class: 'sub', text: 'Die vollständige Übersicht liegt im eigenen Tab „Wer ist wer“: alle Listen (Abschlusstag solo/Crew 2-4/Crew 5-8, Spielzeit, meiste abgebaute Masse = Beste Schicht, Snake, Rocks, dazu die Jahreslisten) in der Reihenfolge, die Steam gerade hat – mit SteamID64 und Profil-Link, automatisch alle 30 s aktualisiert.' })
+  ]));
 
     HOT = {
       alles: function () { allesJetzt(false); },
