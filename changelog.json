@@ -1,5 +1,41 @@
 [
  {
+  "version": "0.2.11",
+  "datum": "2026-11-30",
+  "eintraege": [
+   {
+    "text": "Neue Startseite: „Was kann diese App alles?“ – kurz und ehrlich, was die App kann und was im Koop gilt. Dazu eine Tabelle aller Mods mit Spiel, Version, Koop und Art.",
+    "admin": false
+   },
+   {
+    "text": "Je Mod ist zu sehen, welche Version installiert ist und ob es etwas Neues gibt (z. B. „neu: v1.5.37“). Die Neuerungen lassen sich in der Mod aufklappen.",
+    "admin": false
+   },
+   {
+    "text": "Aufklappbare Kästen statt langer Textwände – der Zustand bleibt beim Auf- und Zuklappen erhalten.",
+    "admin": false
+   }
+  ]
+ },
+ {
+  "version": "0.2.10",
+  "datum": "2026-11-30",
+  "eintraege": [
+   {
+    "text": "Nach einem Spiel-Update bricht das Anwenden einer Mod nicht mehr ab: Was nicht mehr passt, wird als gelber Hinweis gemeldet; nur wenn gar nichts passt, kommt eine klare Fehlermeldung.",
+    "admin": false
+   },
+   {
+    "text": "Freundlichere Meldungen, z. B. wenn die app.asar fehlt („Steam-Dateien auf Fehler prüfen“).",
+    "admin": false
+   },
+   {
+    "text": "Der Admin-Bereich ist nur noch für eingerichtete Admins sichtbar (Strg+Umschalt+A oder #admin). Die öffentliche Fassung hat gar keinen Admin-Bereich.",
+    "admin": true
+   }
+  ]
+ },
+ {
   "version": "0.2.9",
   "datum": "2026-11-29",
   "eintraege": [
