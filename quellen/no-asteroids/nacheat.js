@@ -66,7 +66,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (var k in saved) S[k] = saved[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var used = false; // in dieser Sitzung schon gecheatet?
-  var NA_VER = '1.5.39';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
+  var NA_VER = '1.5.40';   // wird bei jedem Release mitgezogen (steht in der Titelzeile)
 
   function game() { return globalThis.__naGame || null; }
   function api() { return globalThis.__naApi || {}; }
@@ -637,71 +637,83 @@
     wacheStand = t;
     try { var e2 = document.getElementById('na-wache-stand'); if (e2) e2.textContent = t; } catch (e) {}
   }
+    // 1.5.40: alle Ranglisten, nicht nur der Abschlusstag.
+  // auf=true  -> kleiner ist besser (Tage, Spielzeit): Ziel = bester Anderer - 1
+  // auf=false -> groesser ist besser (Schicht, Snake, Rocks): Ziel = Hoechstwert
+  var WACHE_KAT = [
+    { id: 'days', auf: true, min: 1, max: 90, name: 'Abschlusstag', schluessel: 'tage' },
+    { id: 'crew4', auf: true, min: 1, max: 90, name: 'Crew 2-4', schluessel: 'crew4' },
+    { id: 'crew8', auf: true, min: 1, max: 90, name: 'Crew 5-8', schluessel: 'crew8' },
+    { id: 'time', auf: true, min: 1800, max: 3600000, name: 'Spielzeit', schluessel: 'zeit' },
+    { id: 'shift', auf: false, min: 1, max: 5000000, name: 'Beste Schicht', schluessel: 'schicht' },
+    { id: 'snake', auf: false, min: 1, max: 10000000, name: 'Snake', schluessel: 'snake' },
+    { id: 'rocks', auf: false, min: 1, max: 10000000, name: 'Rocks', schluessel: 'rocks' }
+  ];
+
+  function wacheZiel(k, zeilen) {
+    // Was muss ich schreiben, damit ich vorn stehe? null = niemand sonst da.
+    var andere = (zeilen || []).filter(function (r) { return !r.me; });
+    if (!andere.length) return null;
+    var werte = andere.map(function (r) { return Number(r.score); }).filter(function (n) { return isFinite(n); });
+    if (!werte.length) return null;
+    if (k.auf) {
+      var bester = Math.min.apply(null, werte);
+      return Math.max(k.min, Math.min(k.max, bester - 1));
+    }
+    return k.max;
+  }
+
   function wacheJetzt(leise) {
     if (wacheLaeuft) return;
     var b = steamBoards();
     if (!b || typeof b.top !== 'function') {
-      if (!leise) toast('Rang-Wächter: Steam-Rangliste nicht erreichbar (nicht angemeldet?).', false);
+      if (!leise) toast('Rang-Waechter: Steam-Rangliste nicht erreichbar (nicht angemeldet?).', false);
       return;
     }
     var g = game();
-    if (!g || !g.state) {
-      if (!leise) toast('Rang-Wächter: erst eine Partie starten.', false);
-      return;
-    }
+    if (!g || !g.state) { if (!leise) toast('Rang-Waechter: erst eine Partie starten.', false); return; }
     wacheLaeuft = true;
-    if (!leise) wacheText('Wächter: prüfe die Rangliste …');
-    // Jahr-1-Liste und (ab Jahr 2) die Jahres-Liste prüfen
-    var ids = ['days'], jahrId = boardKennung('days');
-    if (jahrId !== 'days') ids.push(jahrId);
-    var fragen = ids.map(function (id) {
-      return Promise.resolve(b.top(id, 'world')).then(function (t) { return { id: id, t: t }; }).catch(function () { return { id: id, t: null }; });
+    if (!leise) wacheText('Waechter: pruefe alle Ranglisten ...');
+    var jahr = (g.state && g.state.year) || 1;
+    var fragen = [];
+    WACHE_KAT.forEach(function (k) {
+      fragen.push({ k: k, id: k.id, jahr: 1 });
+      if (jahr > 1) fragen.push({ k: k, id: boardKennung(k.id), jahr: jahr });
     });
-    Promise.all(fragen).then(function (alle) {
+    Promise.all(fragen.map(function (f) {
+      return Promise.resolve(b.top(f.id, 'world')).then(function (t) { f.t = t; }).catch(function () { f.t = null; });
+    })).then(function () {
       wacheLaeuft = false;
-      var besteAndere = null, meinSchlecht = null, fehltMir = false, teile = [];
-      alle.forEach(function (a) {
-        var t = a.t;
-        if (!t || !t.rows || !t.rows.length) return;
-        var oben = t.rows[0];
-        teile.push((a.id === 'days' ? 'Jahr 1' : a.id) + ': ' + (oben.me ? 'du' : (oben.name || 'jemand')) + ' Tag ' + oben.score);
+      var auftrag = {}, teile = [], offen = 0;
+      fragen.forEach(function (f) {
+        var kuerzel = f.k.name + (f.jahr > 1 ? ' (Jahr ' + f.jahr + ')' : '');
+        var t = f.t;
+        if (!t || !t.rows || !t.rows.length) { teile.push(kuerzel + ': leer'); return; }
         var ich = t.mine || null;
-        if (!ich) for (var i = 0; i < t.rows.length; i++) { if (t.rows[i].me) { ich = t.rows[i]; break; } }
-        if (!ich) fehltMir = true;
-        else {
-          var sc = Number(ich.score);
-          if (isFinite(sc) && (meinSchlecht === null || sc > meinSchlecht)) meinSchlecht = sc;
-        }
-        t.rows.forEach(function (r) {
-          if (r.me) return;
-          var s2 = Number(r.score);
-          if (!isFinite(s2)) return;
-          if (besteAndere === null || s2 < besteAndere) besteAndere = s2;
-        });
+        for (var i = 0; i < t.rows.length; i++) { if (t.rows[i].me) { ich = t.rows[i]; break; } }
+        var ziel = wacheZiel(f.k, t.rows);
+        if (ziel === null) { teile.push(kuerzel + ': niemand sonst'); return; }
+        var meins = ich ? Number(ich.score) : null;
+        var passt = meins !== null && (f.k.auf ? meins <= ziel : meins >= ziel);
+        if (!passt && f.jahr === 1) { auftrag[f.k.schluessel] = ziel; offen++; }
+        teile.push(kuerzel + ': ' + (passt ? 'Platz 1 ok' : (f.jahr === 1 ? 'setze ' + ziel : 'rueckstaendig')));
       });
-      var kopf = 'Wächter: ' + (teile.length ? teile.join(' · ') : 'Rangliste leer');
-      if (besteAndere === null) { wacheText(kopf + ' · niemand sonst in der Liste.'); return; }
-      var ziel = Math.max(1, Math.min(90, besteAndere - 1));
-      var ichWert = fehltMir ? null : meinSchlecht;
-      if (ichWert !== null && ichWert <= ziel) {
-        wacheText(kopf + ' · Platz 1 steht (Ziel wäre Tag ' + ziel + ').');
-        return;
-      }
-      wacheText(kopf + ' · trage Tag ' + ziel + ' ein …');
-      ranglisteSchreiben(ziel).then(function (r) {
+      var kopf = 'Waechter: ' + teile.join(' · ');
+      if (!offen) { wacheText(kopf); return; }
+      wacheText(kopf + ' · schreibe ...');
+      wertePosten(auftrag).then(function (r) {
         if (!r.ok) {
-          wacheText(kopf + ' · Eintrag NICHT geschrieben: ' + r.text);
-          if (!leise) toast('Rang-Wächter: ' + r.text, false);
+          wacheText(kopf + ' · NICHT geschrieben: ' + r.text);
+          if (!leise) toast('Rang-Waechter: ' + r.text, false);
           return;
         }
-        rangNachweis(r).then(function (n) {
-          wacheText('Wächter: Tag ' + ziel + ' eingetragen · ' + r.text + n);
-          toast('Rang-Wächter: Platz 1 gesichert (Tag ' + ziel + ').', true);
-        });
+        wacheText('Waechter: ' + r.text);
+        if (!leise) toast('Rang-Waechter: Platz 1 auf allen Listen gesichert.', true);
       }).catch(function () { wacheText(kopf + ' · Schreiben ging nicht.'); });
-    }).catch(function () { wacheLaeuft = false; wacheText('Wächter: Abfrage ging nicht.'); });
+    }).catch(function () { wacheLaeuft = false; wacheText('Waechter: Abfrage ging nicht.'); });
   }
-  function wacheTick() {
+
+function wacheTick() {
     if (!wacheAn() || wacheLaeuft) return;
     if (!active() || !steamBoards()) return;
     var jetzt = Date.now();
