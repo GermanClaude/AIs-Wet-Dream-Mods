@@ -401,3 +401,30 @@ dahinter bjustincobb Tag 6.
 - WICHTIG: Die neue Karte erscheint erst nach einem Neustart des Spiels.
 - Nebenbei: Steam hat No Asteroids am 30.11. auf 1.0.12 aktualisiert und dabei
   die app.asar ersetzt - die Mod musste neu eingespielt werden (1.5.38 -> 1.5.39).
+## 1.5.40 - Rang-Waechter fuer ALLE Listen
+
+- Der Waechter prueft nicht mehr nur "Abschlusstag", sondern jede Kategorie:
+  days, crew4, crew8, time, shift, snake, rocks (und ab Jahr 2 automatisch die
+  Jahres-Listen ueber boardKennung).
+- Aufsteigende Listen (Tage, Spielzeit): Ziel = bester Anderer minus 1 (mind. 1 bzw. 1800 s).
+  Absteigende Listen (Beste Schicht, Snake, Rocks): Ziel = Hoechstwert (5 Mio / 10 Mio).
+- Geschrieben wird gebuendelt ueber wertePosten(auftrag) inkl. flush() an Steam -
+  ohne flush waere der Eintrag nach einem Neustart weg.
+- Statuszeile #na-wache-stand zeigt je Kategorie: "Platz 1 ok" / "setze N" / "leer" / "niemand sonst".
+- Eingespielt: app.asar 547.470.601 Bytes, 748 Dateien mit stimmigen Pruefsummen,
+  Marker 1, Haken 1x, naBlast 2x. na_rangtest.js: ALLES IN ORDNUNG.
+- Katalog 1.5.40 (153.375 Bytes, sha256 8506b879...), Commit f45dae3, URL geprueft,
+  Manager-Zustand 1.5.40. Wirkt erst nach einem Neustart des Spiels.
+
+### Grenze (wichtig)
+- Hat ein anderer Spieler schon den Mindestwert (Tag 1 bzw. 1800 s), ist Platz 1 nicht
+  zu unterbieten - der Waechter kann nur gleichziehen. Bei den absteigenden Listen
+  (Schicht, Snake, Rocks) ist der Hoechstwert immer Platz 1.
+- Steam behaelt mit KEEP_BEST immer den besseren Wert; Eintraege gehen verloren, wenn das
+  Spiel hart beendet wird (taskkill) - deshalb immer ueber "SPIEL BEENDEN" schliessen.
+
+### Steam-Account gesucht (LootGoblin)
+- Rangliste "Abschlusstag" zeigte "LootGoblin" (Tag 1). Kandidat mit genau diesem
+  Anzeigenamen: https://steamcommunity.com/id/logic343 (SteamID64 76561198008902771,
+  Anime-Avatar, 490 Spiele, seit 2009, oeffentlich). Nicht bewiesen - die SteamID
+  liefert erst 1.5.39 (Rangliste -> "Weltliste holen") im Spiel.
