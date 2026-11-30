@@ -574,3 +574,32 @@ power ≤ 60, Trefferpunkt ≤ 170 m. Alles darüber wird still verworfen.
 Bau: `na_jscheck.py` OK, Patch 195.467 Bytes, SHA `95a0d237…f32039`,
 `app.asar` 520.570.925 Bytes, Gegenprobe „Version 1.5.48, Marker 1, Haken 1x,
 naBlast 2x“. Offen: Live-Test (Spiel neu starten, Werkzeug-Reiter, Regler ziehen).
+
+## 1.5.49 – WICHTIG: Preload repariert (Koop + Rangliste waren im Spiel weg)
+
+Symptom bei Master: „Coop-Modus ist einfach weg, die Rangliste genauso" – egal wie oft
+das Spiel neu gestartet wird.
+
+Ursache (im Spiel-asar gefunden):
+- `build/electron/preload.cjs` hatte ab dem Steam-Update der Spiel-Dateien einen
+  **Syntaxfehler**: nach der `top:`-Zeile stand `,,` (doppeltes Komma).
+- Damit wird der ganze Preload nicht ausgeführt → `contextBridge.exposeInMainWorld`
+  fehlt → `window.naSteam` ist undefiniert → das Spiel hält sich für „ohne Steam" und
+  blendet Koop und Ranglisten aus.
+- Entstanden ist es, weil `SCAN_PRELOAD` in `bauen.py` die `top:`-Zeile ohne ihr
+  abschließendes Komma gesucht und selbst eins gesetzt hat; im Original stand hinter
+  `top:` aber bereits ein Komma.
+
+Behoben:
+- `SCAN_PRELOAD` schreibt den Bereich zwischen `top:`-Zeile und Ende des `boards`-
+  Objekts komplett neu (`[\s\S]*?` bis `\n  },\n  quit: `). Räumt damit auch alle Reste
+  kaputter Fassungen weg.
+- `ALT_SCAN` frisst zusätzlich ein hinterlassenes literales `\n` nach dem Endmarker.
+- Neuer `SCAN_REPARATUR` als Sicherheitsnetz gegen `,,`.
+- `na_patch_1512.js` prüft nach dem Einspielen die **Syntax** von
+  `preload.cjs`, `main.cjs`, `boardProcess.cjs` (vm.Script) und meldet Fehler sofort.
+
+Prüfung: `Syntax ok` für alle drei, `na_jscheck.py` OK, Patch 195.456 Bytes,
+SHA `26291aa9…aad853`, app.asar 520.570.938 Bytes, Gegenprobe „Version 1.5.49,
+Marker 1, Haken 1x, naBlast 2x".
+Offen: Master startet das Spiel neu – dann müssen Koop und Rangliste wieder da sein.

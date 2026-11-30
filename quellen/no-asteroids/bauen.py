@@ -109,15 +109,32 @@ ALT_HAKEN = [
 ALT_SCAN = {
     'name': 'Alte Tiefensuche entfernen',
     'regex': True, 'alle': True, 'pflicht': False,
-    'suche': r'\n?/\*NA-SCAN\*/[\s\S]*?/\*NA-SCAN-ENDE\*/',
+    'suche': r'\n?/\*NA-SCAN\*/[\s\S]*?/\*NA-SCAN-ENDE\*/(?:\\n)?',
     'ersatz': '',
 }
+# 1.5.49: Reparatur - ein von einer frueheren Fassung hinterlassenes ",," (Komma mit
+# Leerraum dazwischen) wird wieder zu einem Komma. Ohne das bleibt eine kaputte
+# preload.cjs auch nach dem erneuten Anwenden kaputt.
+SCAN_REPARATUR = {
+    'name': 'Doppeltes Komma reparieren',
+    'regex': True, 'alle': True, 'pflicht': False,
+    'suche': r',(?:(?:\\n)?[ \t\r\n])+,',
+    'ersatz': ',\n',
+}
+# WICHTIG (1.5.49): Das Komma nach "top: ..." gehoert mit gefangen. Steht im Original
+# hinter "top" noch ein Komma und wir setzen selbst eins, entsteht ",," - dann ist der
+# ganze preload.cjs kaputt, naSteam fehlt im Spiel und Koop + Rangliste werden gar nicht
+# erst angezeigt. Darum: optionales Komma schlucken, eigenes Komma + trailing comma setzen.
 SCAN_PRELOAD = {
     'name': 'Tiefensuche: Bruecke',
-    'regex': False, 'pflicht': False,
-    'suche': '    top: (id, scope) => import_electron.ipcRenderer.invoke("steam:board-top", id, scope)',
-    'ersatz': '    top: (id, scope) => import_electron.ipcRenderer.invoke("steam:board-top", id, scope),\n'
-              '    /*NA-SCAN*/scan: (id, scope, from, to) => import_electron.ipcRenderer.invoke("steam:board-scan", id, scope, from, to)/*NA-SCAN-ENDE*/',
+    'regex': True, 'pflicht': False,
+    # 1.5.49: Der ganze Bereich zwischen der top-Zeile und dem Ende des boards-Objekts
+    # wird neu geschrieben. Damit raeumt ein erneutes Anwenden auch Reste einer kaputten
+    # Fassung weg (die alte Regel hat nur top gesucht und den Muell stehen gelassen).
+    'suche': r'(    top: \(id, scope\) => import_electron\.ipcRenderer\.invoke\("steam:board-top", id, scope\),)'
+             r'[\s\S]*?(\n  \},\n  quit: )',
+    'ersatz': '$1\n'
+              '    /*NA-SCAN*/scan: (id, scope, from, to) => import_electron.ipcRenderer.invoke("steam:board-scan", id, scope, from, to)/*NA-SCAN-ENDE*/$2',
 }
 SCAN_MAIN = {
     'name': 'Tiefensuche: Empfaenger',
