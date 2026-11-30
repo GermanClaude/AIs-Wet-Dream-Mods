@@ -227,7 +227,7 @@ function karte(m) {
     modBild(m),
     h('div', { class: 'text' },
       h('h3', {}, m.name),
-      h('div', { class: 'meta' }, `${sp ? sp.name : m.spiel} · v${m.version} · ${groesse((m.dateien || []).reduce((a, d) => a + (d.groesse || 0), 0))}`),
+      h('div', { class: 'meta' }, `${sp ? sp.name : m.spiel} · v${m.version} · ${groesse((m.dateien || []).reduce((a, d) => a + (d.groesse || 0), 0))}${neuerungen(m).length ? ` · neu: v${neuerungen(m)[0].version}` : ''}`),
       h('div', { class: 'besch' }, m.beschreibung || 'Keine Beschreibung.'),
       h('div', { class: 'unten' }, installKnopf(m, { breit: true }))));
 }
@@ -248,6 +248,24 @@ function filtere(mods) {
     .sort((a, b) => String(b.veroeffentlicht).localeCompare(String(a.veroeffentlicht)));
 }
 
+// Neuerungen einer Mod: die Zeilen „NEU in 1.5.37: …“ aus der Beschreibung, neueste zuerst.
+function neuerungen(m) {
+  const out = [];
+  for (const roh of String(m.beschreibung || '').split(/\n+/)) {
+    const t = roh.replace(/^\s*[-•*]\s*/, '').trim();
+    const mm = t.match(/^NEU in ([0-9][^\s:]*)\s*[:–-]\s*(.+)$/i);
+    if (mm) out.push({ version: mm[1], text: mm[2].trim() });
+  }
+  return out;
+}
+
+// Aufklappbarer Kasten (ohne Neuzeichnen – der Zustand bleibt beim Auf-/Zuklappen erhalten).
+function klapp(titel, inhalt, { offen = false, zusatz = null } = {}) {
+  const d = h('details', { class: 'klapp', open: offen });
+  d.append(h('summary', {}, h('span', {}, titel), zusatz ? h('span', { class: 'klappZusatz' }, zusatz) : null), h('div', { class: 'klappInhalt' }, inhalt));
+  return d;
+}
+
 function suchfeld() {
   const s = h('input', { class: 'suche', placeholder: 'Mods durchsuchen …', value: ui.suche });
   s.addEventListener('input', () => { ui.suche = s.value; const r = $('raster'); if (r) { const neu = rasterInhalt(ui.ansicht === 'spiel' ? modsFuer(ui.spielId) : S.mods); r.replaceWith(neu); } });
@@ -264,11 +282,68 @@ function rasterInhalt(mods) {
 }
 
 // ---------- Ansichten ----------
+// Startseite: kurze, ehrliche Übersicht „Was kann die App“ + Tabelle aller Mods (Version, Koop).
+function uebersicht() {
+  const instal = Object.keys(S.installiert).length;
+  const gefunden = S.spiele.filter((s) => s.pfad).length;
+  const kats = Object.keys(S.kategorien).filter((k) => S.mods.some((m) => m.kategorie === k)).map(katName);
+
+  const kann = [
+    ['Spiele finden', `${S.spiele.length} Spiele im Katalog, ${gefunden} davon auf diesem PC gefunden (Steam, Epic, GOG oder eigener Ordner).`],
+    ['Mods installieren', 'Ein Klick: die App lädt die Dateien und legt sie an die richtige Stelle. Was nicht passt, wird als Hinweis gemeldet statt abzubrechen.'],
+    ['Aktualisieren', 'Neue Mod-Versionen werden erkannt und lassen sich einzeln oder alle auf einmal einspielen.'],
+    ['Spiel-Patches (ASAR)', 'Mods für Electron-Spiele wie No Asteroids werden direkt in die app.asar gebaut – mit Sicherung des Originals. Nach einem Spiel-Update zeigt die App „Spiel-Update: neu anwenden“.'],
+    ['Vanilla-Schalter', 'Pro Spiel lassen sich alle Mods deaktivieren und mit einem Klick wieder aktivieren (z. B. wenn eine Mod das Spiel stört).'],
+    ['Start & Ordner', 'Spiel direkt starten, Spielordner öffnen, Ordner von Hand wählen oder über die .exe erkennen lassen.'],
+    ['Deinstallieren', 'Mod-Dateien werden entfernt und überschriebene Originale zurückgelegt.'],
+    ['App-Updates', 'Prüfen, „Das ist neu“ ansehen, herunterladen – die App aktualisiert sich selbst.'],
+  ];
+
+  const wissen = [
+    `Installiert: ${instal} ${instal === 1 ? 'Mod' : 'Mods'}${S.updates.length ? `, davon ${S.updates.length} mit Update` : ''}.`,
+    'Cheats nur im Einzelspieler bzw. offline benutzen. In Online-Spielen mit Anti-Cheat droht ein Bann.',
+    'Koop: Was eine Mod im Koop kann, steht in ihrer Beschreibung und in der Spalte „Koop“ unten. Bei Client-Mods (Cheat-Menüs) gilt: nur das, was das Spiel dem Host erlaubt – der Host kann Schläge ablehnen.',
+    'Nach einem Spiel-Update ist eine ASAR-Mod erst mal weg – die App erkennt das und bietet „neu anwenden“ an.',
+    'Steam „Dateien prüfen“ entfernt ASAR-Mods ebenfalls. Dann einfach neu anwenden.',
+    'Mods ohne Gewähr: prüfe fremde Dateien, bevor du sie installierst.',
+  ];
+
+  const zeilen = [...S.mods].sort((a, b) => ((spielVon(a.spiel) || {}).name || '').localeCompare((spielVon(b.spiel) || {}).name || '', 'de') || a.name.localeCompare(b.name, 'de')).map((m) => {
+    const e = S.installiert[m.id];
+    const neu = neuerungen(m);
+    const koopText = m.koop || (m.nurEinzelspieler ? 'nein – nur Einzelspieler' : 'nicht angegeben');
+    return h('tr', {},
+      h('td', {}, h('b', {}, m.name), e ? h('span', { class: 'marke gut', style: { marginLeft: '8px' } }, 'installiert') : null),
+      h('td', {}, (spielVon(m.spiel) || {}).name || m.spiel),
+      h('td', {}, `v${m.version}`, neu.length ? h('div', { class: 'pfad' }, `neu: v${neu[0].version}`) : null),
+      h('td', {}, koopText),
+      h('td', {}, katName(m.kategorie)));
+  });
+
+  return [
+    klapp('Was kann diese App alles?', h('div', { class: 'uebersicht' },
+      h('div', {},
+        h('div', { class: 'kleinKopf' }, 'In der App'),
+        h('table', { class: 'tabelle klein' }, h('tbody', {}, kann.map(([t, x]) => h('tr', {}, h('td', {}, h('b', {}, t)), h('td', {}, x)))))),
+      h('div', {},
+        h('div', { class: 'kleinKopf' }, 'Gut zu wissen'),
+        h('ul', { class: 'punktliste' }, wissen.map((x) => h('li', {}, x))),
+        h('div', { class: 'kleinKopf', style: { marginTop: '14px' } }, 'Mod-Arten'),
+        h('div', { class: 'chips', style: { marginBottom: '0' } }, kats.map((k) => h('span', { class: 'chip' }, k))))),
+      { zusatz: `${S.mods.length} Mods · ${S.spiele.length} Spiele` }),
+    klapp('Alle Mods mit Version und Koop auf einen Blick', h('table', { class: 'tabelle' },
+      h('thead', {}, h('tr', {}, h('th', {}, 'Mod'), h('th', {}, 'Spiel'), h('th', {}, 'Version'), h('th', {}, 'Koop'), h('th', {}, 'Art'))),
+      h('tbody', {}, zeilen.length ? zeilen : h('tr', {}, h('td', { colspan: 5 }, 'Noch keine Mods im Katalog.')))),
+    { zusatz: `${S.mods.length} Einträge` }),
+  ];
+}
+
 function ansichtEntdecken() {
   return [
     h('div', { class: 'kopf' },
       h('div', {}, h('h1', {}, 'Entdecken'), h('p', {}, 'Mods, Cheat-Menüs, Kosmetik und Mehrspieler-Erweiterungen – mit einem Klick installiert.')),
       h('div', { class: 'rechts' }, suchfeld())),
+    uebersicht(),
     chips(S.mods),
     rasterInhalt(S.mods),
   ];
@@ -333,6 +408,7 @@ function zeigeMod(m) {
   const e = S.installiert[m.id];
   const deps = (m.abhaengigkeiten || []).map((id) => S.mods.find((x) => x.id === id) || { id, name: id });
   const hatExe = (m.dateien || []).some((d) => d.art === 'exe');
+  const neu = neuerungen(m);
   dialog([
     modBild(m, { gross: true }),
     h('div', { class: 'dkopf' },
@@ -344,10 +420,13 @@ function zeigeMod(m) {
       (m.dateien || []).some((d) => d.art === 'asarpatch') ? h('div', { class: 'infobox' }, 'Diese Mod passt Spieldateien direkt an (mit Backup). Nach einem Spiel-Update muss sie neu angewendet werden – die App zeigt das an. Steam „Dateien prüfen“ entfernt sie ebenfalls.') : null,
       hatExe ? h('div', { class: 'infobox' }, 'Enthält ein Programm (.exe). Windows SmartScreen oder dein Virenscanner fragen eventuell nach – das ist bei Trainern und Cheat-Menüs leider normal. Installiere nur, wenn du dem Admin vertraust.') : null,
       h('p', { class: 'besch' }, m.beschreibung || 'Keine Beschreibung.'),
+      m.koop ? h('div', { class: 'infobox' }, h('b', {}, 'Koop & Mehrspieler: '), m.koop) : null,
+      neu.length ? klapp(`Neuerungen (${neu.length})`, h('ul', { class: 'punktliste' }, neu.map((n) => h('li', {}, h('b', {}, `v${n.version}`), ` – ${n.text}`))), { zusatz: `neueste: v${neu[0].version}` }) : null,
       h('div', { class: 'fakten' },
         h('div', {}, h('small', {}, 'Kategorie'), katName(m.kategorie)),
         h('div', {}, h('small', {}, 'Größe'), groesse((m.dateien || []).reduce((a, d) => a + (d.groesse || 0), 0))),
         h('div', {}, h('small', {}, 'Status'), e ? `Installiert (v${e.version})` : 'Nicht installiert'),
+        h('div', {}, h('small', {}, 'Koop'), m.koop || (m.nurEinzelspieler ? 'nur Einzelspieler' : 'nicht angegeben')),
         h('div', {}, h('small', {}, 'Braucht'), deps.length ? deps.map((d) => d.name).join(', ') : 'nichts weiter')),
       h('div', { style: { color: 'var(--leise)', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '.6px' } }, 'Dateien'),
       h('div', { class: 'dateiliste' }, (m.dateien || []).map((d) => h('div', {}, h('b', {}, d.name), h('span', { class: 'marke' }, d.art), h('span', { class: 'pfad' }, `${zielText(sp, d)} · ${groesse(d.groesse)}`)))),
