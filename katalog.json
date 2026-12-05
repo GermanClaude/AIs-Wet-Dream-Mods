@@ -32,6 +32,17 @@
    "hinweis": "Electron-Spiel: Mods werden als Spiel-Patch in resources/app.asar eingebaut (mit Backup). Nach einem Spiel-Update neu anwenden. Cheats nur alleine/offline.",
    "epicNamen": [],
    "gogNamen": []
+  },
+  {
+   "id": "space-game",
+   "name": "Space Game",
+   "bild": "https://raw.githubusercontent.com/GermanClaude/AIs-Wet-Dream-Mods/main/quellen/space-game/vorschau.png",
+   "ordner": ["SpaceGame"],
+   "exe": "SpaceGame.exe",
+   "ziele": {},
+   "hinweis": "Godot-Mono-Spiel (über eigenen Launcher). Trainer/Cheat-Menü läuft als eigenes Fenster (F9) neben dem Spiel.",
+   "epicNamen": [],
+   "gogNamen": []
   }
  ],
  "mods": [
@@ -108,6 +119,44 @@
    "groesse": 159507,
    "sha256": "78d2315b9cbfa2c8913071f1270e76cb5991185f7c12f08e588bf5f2927958f3",
    "url": "https://raw.githubusercontent.com/GermanClaude/AIs-Wet-Dream-Mods/9b73ce3/quellen/no-asteroids/NoAsteroids-Cheat.asarpatch.json"
+  },
+  {
+   "id": "space-game/cheat-menue",
+   "spiel": "space-game",
+   "name": "Cheat-Menü + Auto-Farmer",
+   "version": "1.0.0",
+   "kategorie": "cheat",
+   "beschreibung": "Cheat-Menü für Space Game – Taste F9 öffnet ein eigenes Fenster neben dem Spiel.\n\nWas die gepatchte DLL mitbringt:\n- ESP: alle Schiffe und Asteroiden sichtbar\n- 3D-/Radar-Distanz erhöht\n- Kamera weit raus- und reinzoomen\n- Alle Dev-Args freigeschaltet (--mine, --warp, --smelt, --dock, --course, --order-after ...)\n- Auto-Farmer: mit --mine=auto minet das Schiff automatisch, dockt bei vollem Frachtraum an, verkauft alles, fliegt zurück zum Gürtel und wiederholt das.\n\nStart für den Auto-Farmer (Godot liest User-Args nach --):\nSpaceGame.exe -- --name Master --mine=auto\n\nEhrlich: Das Spiel ist online und der Server ist autoritativ. Credits, Treibstoff, Rumpf, Schild, Schaden und Tempo lassen sich client-seitig NICHT zuverlässig setzen – das Menü zeigt das offen an. Echte Wirtschafts-/Kampf-Cheats brauchen die Server-DLL (eigener Server).",
+   "autor": "GermanClaude",
+   "nurEinzelspieler": false,
+   "abhaengigkeiten": [],
+   "bild": "https://raw.githubusercontent.com/GermanClaude/AIs-Wet-Dream-Mods/main/quellen/space-game/vorschau.png",
+   "veroeffentlicht": "2026-12-05T19:00:00.000Z",
+   "release": {
+    "id": 470625019,
+    "tag": "mod--space-game--cheat-menue--v1.0.0"
+   },
+   "dateien": [
+    {
+     "name": "SpaceGameClient.dll",
+     "art": "datei",
+     "ziel": "data_SpaceGameClient_windows_x86_64",
+     "ersteEbeneUeberspringen": false,
+     "groesse": 8388608,
+     "sha256": "44a0ec48331bbc3e7aa991fb33a2c6c04098e06d546e1a4ec518256277d13656",
+     "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--space-game--cheat-menue--v1.0.0/SpaceGameClient.dll"
+    },
+    {
+     "name": "SpaceGameTrainer.exe",
+     "art": "exe",
+     "ziel": "@werkzeuge",
+     "ausfuehren": "starter",
+     "ersteEbeneUeberspringen": false,
+     "groesse": 13758365,
+     "sha256": "f3aa0579b46f31c45fe505524a3792fb73da12373093b636b0857000b263d604",
+     "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--space-game--cheat-menue--v1.0.0/SpaceGameTrainer.exe"
+    }
+   ]
   }
  ]
 }
