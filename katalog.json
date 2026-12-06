@@ -178,16 +178,16 @@
    "id": "just-another-soldier/cheat-menue",
    "spiel": "just-another-soldier",
    "name": "Cheat-Menü",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "kategorie": "cheat",
-   "beschreibung": "Cheat-Menü für Just Another Soldier – Taste F9 öffnet ein eigenes Fenster neben dem Spiel.\n\nFunktionen:\n- Gold pro Kill einstellbar (10^x-Regler, bis 1 Mrd. pro Kill)\n- XP pro Kill einstellbar\n- SoulGems pro Kill einstellbar\n- God-Mode: eigene Einheiten unsterblich + stark\n- Feinde schwach: 1 HP, kein Schaden\n- Soulgem-Skilltree kostenlos\n\nSo geht's: Trainer starten (F9 holt ihn nach vorne), Regler/Schalter einstellen, ANWENDEN, dann im Spiel den nächsten Run/Level starten. Die Werte greifen beim Run-Start (das Spiel lädt die Balance-Dateien beim Start). ZURÜCKSETZEN stellt den Originalzustand wieder her (Backup liegt in Balance\\_nova_backup).\n\nNur Offline/Singleplayer – Unity (IL2CPP), Balance-Werte liegen als JSON in StreamingAssets.",
+   "beschreibung": "Cheat-Menü für Just Another Soldier – Taste F9 öffnet ein eigenes Fenster neben dem Spiel.\n\nFunktionen:\n- Unendlich Seelen (SoulGems = 2 Mrd.)\n- Alle 168 Soulgem-Nodes kaufen (alles freischalten)\n- Startgold unendlich (2 Mrd. zu Beginn)\n- Gold pro Kill einstellbar (10^x-Regler, bis 1 Mrd. pro Kill)\n- XP pro Kill einstellbar\n- SoulGems pro Kill einstellbar\n- God-Mode: eigene Einheiten unsterblich + stark\n- Feinde schwach: 1 HP, kein Schaden\n\nSo geht's: Trainer starten (F9), Regler/Schalter einstellen, ANWENDEN. Balance-Werte (Gold/XP/God/Feinde/Startgold) greifen beim nächsten Run-Start. Seelen + Nodes greifen erst nach einem Neustart des Spiels. ZURÜCKSETZEN stellt alles auf Original zurück.\n\nNur Offline/Singleplayer – Unity (IL2CPP), Balance-Werte als JSON in StreamingAssets, Spielstand in AppData\\LocalLow\\Mousehole Studio.",
    "autor": "GermanClaude",
    "nurEinzelspieler": true,
    "abhaengigkeiten": [],
    "veroeffentlicht": "2026-12-06T15:00:00.000Z",
    "release": {
-    "id": 471216529,
-    "tag": "mod--just-another-soldier--cheat-menue--v1.0.0"
+    "id": 471222093,
+    "tag": "mod--just-another-soldier--cheat-menue--v1.1.0"
    },
    "dateien": [
     {
@@ -196,9 +196,9 @@
      "ziel": "@werkzeuge",
      "ausfuehren": "starter",
      "ersteEbeneUeberspringen": false,
-     "groesse": 13765669,
-     "sha256": "e2cf4fabb7301805874feb3e49b330ce6ed9bb364dba6f1e0ca73162d4dddc87",
-     "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--just-another-soldier--cheat-menue--v1.0.0/JustAnotherSoldierTrainer.exe"
+     "groesse": 13767513,
+     "sha256": "8d058b5d9d7c548aa516e2b1e6f641a72f15cdb4dcf8aa2504d12a387b3f4947",
+     "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--just-another-soldier--cheat-menue--v1.1.0/JustAnotherSoldierTrainer.exe"
     }
    ]
   }
