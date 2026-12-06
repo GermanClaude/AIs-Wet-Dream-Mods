@@ -1,7 +1,7 @@
 {
  "format": 1,
  "name": "AIs Wet Dream",
- "aktualisiert": "2026-11-30T20:06:11.000Z",
+ "aktualisiert": "2026-12-06T15:00:00.000Z",
  "einreichen": null,
  "spiele": [
   {
@@ -37,10 +37,26 @@
    "id": "space-game",
    "name": "Space Game",
    "bild": "https://raw.githubusercontent.com/GermanClaude/AIs-Wet-Dream-Mods/main/quellen/space-game/vorschau.png",
-   "ordner": ["SpaceGame"],
+   "ordner": [
+    "SpaceGame"
+   ],
    "exe": "SpaceGame.exe",
    "ziele": {},
    "hinweis": "Godot-Mono-Spiel (über eigenen Launcher). Trainer/Cheat-Menü läuft als eigenes Fenster (F9) neben dem Spiel.",
+   "epicNamen": [],
+   "gogNamen": []
+  },
+  {
+   "id": "just-another-soldier",
+   "name": "Just Another Soldier",
+   "steam": 5659640,
+   "ordner": [
+    "Just Another Soldier Demo",
+    "Just Another Soldier"
+   ],
+   "exe": "JustAnotherSoldier.exe",
+   "ziele": {},
+   "hinweis": "Unity (IL2CPP). Trainer/Cheat-Menü läuft als eigenes Fenster (F9) neben dem Spiel und patcht die Balance-Dateien. Nur Einzelspieler/offline.",
    "epicNamen": [],
    "gogNamen": []
   }
@@ -155,6 +171,34 @@
      "groesse": 13758365,
      "sha256": "f3aa0579b46f31c45fe505524a3792fb73da12373093b636b0857000b263d604",
      "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--space-game--cheat-menue--v1.0.0/SpaceGameTrainer.exe"
+    }
+   ]
+  },
+  {
+   "id": "just-another-soldier/cheat-menue",
+   "spiel": "just-another-soldier",
+   "name": "Cheat-Menü",
+   "version": "1.0.0",
+   "kategorie": "cheat",
+   "beschreibung": "Cheat-Menü für Just Another Soldier – Taste F9 öffnet ein eigenes Fenster neben dem Spiel.\n\nFunktionen:\n- Gold pro Kill einstellbar (10^x-Regler, bis 1 Mrd. pro Kill)\n- XP pro Kill einstellbar\n- SoulGems pro Kill einstellbar\n- God-Mode: eigene Einheiten unsterblich + stark\n- Feinde schwach: 1 HP, kein Schaden\n- Soulgem-Skilltree kostenlos\n\nSo geht's: Trainer starten (F9 holt ihn nach vorne), Regler/Schalter einstellen, ANWENDEN, dann im Spiel den nächsten Run/Level starten. Die Werte greifen beim Run-Start (das Spiel lädt die Balance-Dateien beim Start). ZURÜCKSETZEN stellt den Originalzustand wieder her (Backup liegt in Balance\\_nova_backup).\n\nNur Offline/Singleplayer – Unity (IL2CPP), Balance-Werte liegen als JSON in StreamingAssets.",
+   "autor": "GermanClaude",
+   "nurEinzelspieler": true,
+   "abhaengigkeiten": [],
+   "veroeffentlicht": "2026-12-06T15:00:00.000Z",
+   "release": {
+    "id": 471216529,
+    "tag": "mod--just-another-soldier--cheat-menue--v1.0.0"
+   },
+   "dateien": [
+    {
+     "name": "JustAnotherSoldierTrainer.exe",
+     "art": "exe",
+     "ziel": "@werkzeuge",
+     "ausfuehren": "starter",
+     "ersteEbeneUeberspringen": false,
+     "groesse": 13765669,
+     "sha256": "e2cf4fabb7301805874feb3e49b330ce6ed9bb364dba6f1e0ca73162d4dddc87",
+     "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--just-another-soldier--cheat-menue--v1.0.0/JustAnotherSoldierTrainer.exe"
     }
    ]
   }
