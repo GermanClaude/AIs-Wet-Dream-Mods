@@ -7,15 +7,9 @@
 Just Another Soldier - Cheat-Menue (Trainer) fuer AIs Wet Dream
 F9 = Menue oeffnen/schliessen (globaler Hotkey, wirkt auch im Vollbild).
 
-Was es tut:
-- Patched die Balance-JSONs des Spiels (Offline-Singleplayer, Unity IL2CPP).
-- Gold/XP/SoulGems pro Kill -> Multiplikator (Regler).
-- God-Mode, schwache Feinde.
-- Meta: unendlich Seelen (SoulGems), alle 168 Soulgem-Nodes kaufen, Startgold.
-
-Ehrlich: Balance-Werte greifen beim naechsten Run-/Level-Start. Meta-Save-Aenderungen
-(Seelen, Nodes) greifen erst nach einem Neustart des Spiels, weil das Spiel den Save
-beim Start laedt und beim Beenden wieder schreibt.
+Patched die Balance-JSONs (Offline-Singleplayer, Unity IL2CPP) und den Spielstand.
+Ehrlich: Balance-Werte greifen beim naechsten Run-Start, Meta-Save-Aenderungen erst
+nach einem Neustart des Spiels.
 """
 
 import ctypes
@@ -30,7 +24,7 @@ import io
 import shutil
 
 VK_F9 = 0x78
-MAX_INT = 2_000_000_000  # C# int32 - nicht ueberlaufen lassen
+MAX_INT = 2_000_000_000
 
 u32 = ctypes.windll.user32
 
@@ -76,7 +70,7 @@ def meta_dateien():
     return dateien
 
 
-# ----- JSON lesen/schreiben ------------------------------------------------
+# ----- JSON ----------------------------------------------------------------
 
 def lade_json(pfad):
     with io.open(pfad, "r", encoding="utf-8") as f:
@@ -144,6 +138,44 @@ def patche_units(daten, gold_mult, xp_mult, soulgem_drop, god, weak):
     return daten
 
 
+def patche_skills(daten, no_cooldown):
+    if not no_cooldown:
+        return daten
+    for sk in daten.get("skills", {}).values():
+        if "cooldownSec" in sk:
+            sk["cooldownSec"] = 0
+        if "rechargeSec" in sk:
+            sk["rechargeSec"] = 0
+        if "charges" in sk and isinstance(sk["charges"], (int, float)) and sk["charges"] > 0:
+            sk["charges"] = 99
+    return daten
+
+
+def patche_fortress(daten, tempel, festung_x, engine_max):
+    vals = daten.get("values", {})
+    if tempel and "templeHp" in vals:
+        vals["templeHp"]["value"] = MAX_INT
+    if festung_x > 1:
+        for k in ("segmentHealth", "plankHealth", "stairHealth", "gateHp_1",
+                  "gateHp_2", "gateHp_3", "ladderHealth", "mountHealth"):
+            if k in vals and isinstance(vals[k].get("value"), (int, float)):
+                vals[k]["value"] = min(MAX_INT, int(vals[k]["value"] * festung_x))
+    if engine_max > 0 and "engineMaxPerKind" in vals:
+        vals["engineMaxPerKind"]["value"] = engine_max
+    return daten
+
+
+def patche_repair(daten, instant):
+    if not instant:
+        return daten
+    # Basis-Nachtreparatur liegt im Code (5 Sek.) - hier ueber die Nodes auf 0 bringen.
+    for name, node in daten.get("nodes", {}).items():
+        e1 = str(node.get("effect1", ""))
+        if "nightRepair" in e1:
+            node["value1"] = -5 if "fast1" in name else 0
+    return daten
+
+
 def patche_waves(daten, startgold):
     if startgold <= 0:
         return daten
@@ -190,7 +222,7 @@ class Menue(tk.Tk):
         self.attributes("-topmost", True)
         self.attributes("-alpha", 0.97)
         self.configure(bg="#0d1326")
-        self.geometry("540x620+1200+100")
+        self.geometry("560x860+1200+60")
         self.bind("<Button-1>", self.start_move)
         self.bind("<B1-Motion>", self.on_move)
         self._dx = self._dy = 0
@@ -208,20 +240,34 @@ class Menue(tk.Tk):
                                anchor="w", font=("Segoe UI", 9))
         self.status.pack(fill="x", padx=10, pady=(10, 4))
 
-        # Regler (Ressourcen pro Kill)
+        # Regler
         self.gold = self.regler("Gold pro Kill  (10^x)", 0, 9)
         self.xp = self.regler("XP pro Kill  (10^x)", 0, 9)
         self.gem = self.regler("SoulGems pro Kill  (10^x)", 0, 9)
 
-        # Schalter Kampf
+        # Kampf
         self.god = tk.BooleanVar(value=False)
         self.weak = tk.BooleanVar(value=False)
+        self.nocd = tk.BooleanVar(value=False)
         self.schalter_box("Kampf", [
             ("God-Mode (eigene Einheiten unsterblich + stark)", self.god),
             ("Feinde schwach (1 HP, kein Schaden)", self.weak),
+            ("Keine Abklingzeit (Skills sofort wieder)", self.nocd),
         ])
 
-        # Schalter Meta / Freischaltung
+        # Festung & Tempel
+        self.tempel = tk.BooleanVar(value=False)
+        self.festung = tk.BooleanVar(value=False)
+        self.repair = tk.BooleanVar(value=False)
+        self.engine = tk.BooleanVar(value=False)
+        self.schalter_box("Festung & Tempel", [
+            ("Unendlich Tempel-HP (unzerstoerbar)", self.tempel),
+            ("Festung x100 HP (Mauern, Tore, Leitern)", self.festung),
+            ("Instant Repair (Nacht-Reparatur sofort)", self.repair),
+            ("Belagerungsgeraete-Limit hoch (6 -> 100)", self.engine),
+        ])
+
+        # Meta / Freischaltung
         self.seelen = tk.BooleanVar(value=False)
         self.nodes = tk.BooleanVar(value=False)
         self.startgold = tk.BooleanVar(value=False)
@@ -243,13 +289,11 @@ class Menue(tk.Tk):
 
         self.hinweis = tk.Label(
             self, bg="#0d1326", fg="#7f8db3", justify="left", anchor="w",
-            wraplength=500, font=("Segoe UI", 9),
+            wraplength=520, font=("Segoe UI", 9),
             text="Regler: 0 = aus, 9 = 1 Mrd. pro Kill.\n"
-                 "Balance (Gold/XP/God/Feinde/Startgold) greift beim naechsten Run.\n"
-                 "Seelen + Nodes greifen erst nach einem NEUSTART des Spiels\n"
-                 "(das Spiel laedt den Spielstand beim Start und schreibt ihn beim\n"
-                 "Beenden neu). Also: Spiel schliessen -> anwenden -> neu starten.\n"
-                 "ZURUECKSETZEN stellt alles auf Original zurueck.")
+                 "Balance (Gold/XP/God/Feinde/Festung/Startgold) greift beim naechsten Run.\n"
+                 "Seelen, Nodes, Tutorial und Instant Repair greifen erst nach einem\n"
+                 "NEUSTART des Spiels. ZURUECKSETZEN stellt alles auf Original zurueck.")
         self.hinweis.pack(fill="x", padx=12, pady=10)
 
         self.withdraw()
@@ -264,7 +308,7 @@ class Menue(tk.Tk):
         var = tk.IntVar(value=0)
         skala = tk.Scale(box, from_=von, to=bis, orient="horizontal", variable=var,
                          bg="#111a36", fg="#4cc9ff", troughcolor="#1d2a55",
-                         highlightthickness=0, length=480, showvalue=True)
+                         highlightthickness=0, length=500, showvalue=True)
         skala.pack(fill="x", padx=10, pady=(0, 4))
         return var
 
@@ -309,12 +353,22 @@ class Menue(tk.Tk):
             xp = 10 ** self.xp.get()
             gem = 10 ** self.gem.get()
             startgold = MAX_INT if self.startgold.get() else 0
+            engine_max = 100 if self.engine.get() else 0
+            festung_x = 100 if self.festung.get() else 1
 
-            # units.json
+            # units.json (Stats + Skills)
             units_pfad = os.path.join(balance, "units.json")
             units = lade_json(units_pfad)
             patche_units(units, gold, xp, gem, self.god.get(), self.weak.get())
+            patche_skills(units, self.nocd.get())
             schreibe_json(units_pfad, units)
+
+            # fortress.json (Tempel, Festung, Belagerungsgeraete)
+            fortress_pfad = os.path.join(balance, "fortress.json")
+            if os.path.exists(fortress_pfad):
+                fortress = lade_json(fortress_pfad)
+                patche_fortress(fortress, self.tempel.get(), festung_x, engine_max)
+                schreibe_json(fortress_pfad, fortress)
 
             # waves.json (Startgold)
             waves_pfad = os.path.join(balance, "waves.json")
@@ -323,7 +377,14 @@ class Menue(tk.Tk):
                 patche_waves(waves, startgold)
                 schreibe_json(waves_pfad, waves)
 
-            # meta_slot*.json (Seelen + Nodes)
+            # soulgem.json (Instant Repair)
+            soulgem_pfad = os.path.join(balance, "soulgem.json")
+            if os.path.exists(soulgem_pfad):
+                soulgem = lade_json(soulgem_pfad)
+                patche_repair(soulgem, self.repair.get())
+                schreibe_json(soulgem_pfad, soulgem)
+
+            # meta_slot*.json (Seelen, Nodes, Tutorial)
             node_keys = hole_node_keys(balance)
             tutorial_ids = hole_tutorial_ids(self.spiel)
             for meta in meta_dateien():

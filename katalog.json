@@ -178,16 +178,16 @@
    "id": "just-another-soldier/cheat-menue",
    "spiel": "just-another-soldier",
    "name": "Cheat-Menü",
-   "version": "1.2.0",
+   "version": "1.3.0",
    "kategorie": "cheat",
-   "beschreibung": "Cheat-Menü für Just Another Soldier – Taste F9 öffnet ein eigenes Fenster neben dem Spiel.\n\nFunktionen:\n- Tutorial überspringen\n- Unendlich Seelen (SoulGems = 2 Mrd.)\n- Alle 168 Soulgem-Nodes kaufen (alles freischalten)\n- Startgold unendlich (2 Mrd. zu Beginn)\n- Gold pro Kill einstellbar (10^x-Regler, bis 1 Mrd. pro Kill)\n- XP pro Kill einstellbar\n- SoulGems pro Kill einstellbar\n- God-Mode: eigene Einheiten unsterblich + stark\n- Feinde schwach: 1 HP, kein Schaden\n\nSo geht's: Trainer starten (F9), Regler/Schalter einstellen, ANWENDEN. Balance-Werte (Gold/XP/God/Feinde/Startgold) greifen beim nächsten Run-Start. Seelen, Nodes und Tutorial greifen erst nach einem Neustart des Spiels. ZURÜCKSETZEN stellt alles auf Original zurück.\n\nNur Offline/Singleplayer – Unity (IL2CPP), Balance-Werte als JSON in StreamingAssets, Spielstand in AppData\\LocalLow\\Mousehole Studio.",
+   "beschreibung": "Cheat-Menü für Just Another Soldier – Taste F9 öffnet ein eigenes Fenster neben dem Spiel.\n\nFunktionen:\n- Unendlich Tempel-HP (Tempel unzerstörbar)\n- Festung x100 HP (Mauern, Tore, Leitern, Treppen)\n- Instant Repair (Nacht-Reparatur sofort)\n- Belagerungsgeräte-Limit hoch (6 -> 100)\n- Keine Abklingzeit (Skills sofort wieder)\n- Tutorial überspringen\n- Unendlich Seelen (SoulGems = 2 Mrd.)\n- Alle 168 Soulgem-Nodes kaufen\n- Startgold unendlich (2 Mrd.)\n- Gold/XP/SoulGems pro Kill einstellbar (10^x-Regler)\n- God-Mode (eigene Einheiten unsterblich + stark)\n- Feinde schwach (1 HP, kein Schaden)\n\nSo geht's: Trainer starten (F9), Regler/Schalter einstellen, ANWENDEN. Balance-Werte greifen beim nächsten Run-Start; Seelen, Nodes, Tutorial und Instant Repair nach einem Neustart des Spiels. ZURÜCKSETZEN stellt alles zurück.\n\nNur Offline/Singleplayer – Unity (IL2CPP), Balance-Werte als JSON in StreamingAssets, Spielstand in AppData\\LocalLow\\Mousehole Studio.",
    "autor": "GermanClaude",
    "nurEinzelspieler": true,
    "abhaengigkeiten": [],
    "veroeffentlicht": "2026-12-06T15:00:00.000Z",
    "release": {
-    "id": 471224408,
-    "tag": "mod--just-another-soldier--cheat-menue--v1.2.0"
+    "id": 471229492,
+    "tag": "mod--just-another-soldier--cheat-menue--v1.3.0"
    },
    "dateien": [
     {
@@ -196,9 +196,9 @@
      "ziel": "@werkzeuge",
      "ausfuehren": "starter",
      "ersteEbeneUeberspringen": false,
-     "groesse": 13767927,
-     "sha256": "a75a19eb8af0b062328d10284ed1d39d5c0d637da26a25cb17b00aa257f6f08c",
-     "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--just-another-soldier--cheat-menue--v1.2.0/JustAnotherSoldierTrainer.exe"
+     "groesse": 13769543,
+     "sha256": "dce5a1c628a4ff5dee559ba879e0cecf19ea0689239687bf0899dc02548a4f4e",
+     "url": "https://github.com/GermanClaude/AIs-Wet-Dream-Mods/releases/download/mod--just-another-soldier--cheat-menue--v1.3.0/JustAnotherSoldierTrainer.exe"
     }
    ]
   }
