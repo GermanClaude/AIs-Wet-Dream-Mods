@@ -153,11 +153,15 @@ def patche_waves(daten, startgold):
     return daten
 
 
-def patche_meta(daten, seelen, alle_nodes, node_keys):
+def patche_meta(daten, seelen, alle_nodes, node_keys, tutorial_skip, tutorial_ids):
     if seelen and "soulGems" in daten:
         daten["soulGems"] = MAX_INT
     if alle_nodes and "purchased" in daten:
         daten["purchased"] = list(node_keys)
+    if tutorial_skip:
+        tut = daten.setdefault("tutorial", {})
+        if isinstance(tut, dict):
+            tut["seen"] = list(tutorial_ids)
     return daten
 
 
@@ -166,6 +170,14 @@ def hole_node_keys(balance):
     if not os.path.exists(p):
         return []
     return list(lade_json(p).get("nodes", {}).keys())
+
+
+def hole_tutorial_ids(spiel):
+    p = os.path.join(spiel, "JustAnotherSoldier_Data", "StreamingAssets",
+                     "Tutorial", "tutorial_steps.json")
+    if not os.path.exists(p):
+        return []
+    return [s["id"] for s in lade_json(p).get("steps", []) if "id" in s]
 
 
 # ----- Trainer-Fenster -----------------------------------------------------
@@ -213,10 +225,12 @@ class Menue(tk.Tk):
         self.seelen = tk.BooleanVar(value=False)
         self.nodes = tk.BooleanVar(value=False)
         self.startgold = tk.BooleanVar(value=False)
+        self.tutorial = tk.BooleanVar(value=False)
         self.schalter_box("Meta / Freischaltung", [
             ("Unendlich Seelen (SoulGems = 2 Mrd.)", self.seelen),
             ("Alle 168 Soulgem-Nodes kaufen", self.nodes),
             ("Startgold unendlich (2 Mrd. zu Beginn)", self.startgold),
+            ("Tutorial ueberspringen", self.tutorial),
         ])
 
         # Buttons
@@ -311,10 +325,12 @@ class Menue(tk.Tk):
 
             # meta_slot*.json (Seelen + Nodes)
             node_keys = hole_node_keys(balance)
+            tutorial_ids = hole_tutorial_ids(self.spiel)
             for meta in meta_dateien():
                 backup_meta(meta)
                 daten = lade_json(meta)
-                patche_meta(daten, self.seelen.get(), self.nodes.get(), node_keys)
+                patche_meta(daten, self.seelen.get(), self.nodes.get(), node_keys,
+                            self.tutorial.get(), tutorial_ids)
                 schreibe_json(meta, daten)
 
             self.status.config(text="Angewendet! Naechsten Run bzw. Spiel neu starten.", fg="#37e07f")
